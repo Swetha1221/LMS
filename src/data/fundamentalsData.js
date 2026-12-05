@@ -1,0 +1,521 @@
+export const FUNDAMENTALS_LANGUAGES = [
+  {
+    id: 'c',
+    name: 'C Programming',
+    shortName: 'C',
+    runnerLang: 'c',
+    tagline: 'Build a rock-solid foundation in memory, syntax, and structured logic.',
+    accent: '#2563eb',
+    topics: [
+      {
+        id: 'c-intro',
+        title: 'Introduction to C',
+        explanation:
+          'C is a fast, structured programming language created by Dennis Ritchie. Every C program starts execution from the main() function and uses #include <stdio.h> for standard input and output.',
+        example: `#include <stdio.h>\n\nint main() {\n    printf("Welcome to C Programming!\\n");\n    return 0;\n}`,
+        exercisePrompt:
+          'Modify the program below so it prints "Hello NeoPath!" on the console.',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    printf("Change me\\n");\n    return 0;\n}`,
+        expectedOutput: 'Hello NeoPath!',
+        hint: 'Replace "Change me" inside printf with "Hello NeoPath!".',
+      },
+      {
+        id: 'c-vars',
+        title: 'Variables and data types',
+        explanation:
+          'Variables store data in memory. Common C data types are int (whole numbers), float (decimals), and char (single characters). Use %d for int, %f for float, and %c for char in printf.',
+        example: `#include <stdio.h>\n\nint main() {\n    int age = 18;\n    printf("Age: %d\\n", age);\n    return 0;\n}`,
+        exercisePrompt:
+          'Declare an integer variable named score with value 95 and print "Score: 95".',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    int score = 0;\n    printf("Score: %d\\n", score);\n    return 0;\n}`,
+        expectedOutput: 'Score: 95',
+        hint: 'Set int score = 95;',
+      },
+      {
+        id: 'c-operators',
+        title: 'Operators',
+        explanation:
+          'Operators perform arithmetic (+, -, *, /, %) and comparisons (==, !=, >, <). The modulo operator % gives the remainder after integer division.',
+        example: `#include <stdio.h>\n\nint main() {\n    int a = 10, b = 3;\n    printf("Sum: %d\\n", a + b);\n    printf("Remainder: %d\\n", a % b);\n    return 0;\n}`,
+        exercisePrompt:
+          'Compute the product of a = 7 and b = 6 and print only the result (42).',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    int a = 7, b = 6;\n    printf("%d\\n", a + b);\n    return 0;\n}`,
+        expectedOutput: '42',
+        hint: 'Change a + b to a * b.',
+      },
+      {
+        id: 'c-cond',
+        title: 'Conditional statements',
+        explanation:
+          'if, else if, and else let your program make decisions based on boolean conditions.',
+        example: `#include <stdio.h>\n\nint main() {\n    int marks = 78;\n    if (marks >= 50) {\n        printf("Pass\\n");\n    } else {\n        printf("Retry\\n");\n    }\n    return 0;\n}`,
+        exercisePrompt:
+          'Check if num = 12 is even (num % 2 == 0) and print "Even".',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    int num = 12;\n    if (num % 2 == 0) {\n        printf("Odd\\n");\n    }\n    return 0;\n}`,
+        expectedOutput: 'Even',
+        hint: 'Update the printf text inside the if block to "Even".',
+      },
+      {
+        id: 'c-loops',
+        title: 'Loops',
+        explanation:
+          'Loops repeat a block of code. A for loop is ideal when you know how many times to repeat; a while loop repeats as long as a condition stays true.',
+        example: `#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 3; i++) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}`,
+        exercisePrompt: 'Print the sum of numbers from 1 to 5 (output should be 15).',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    int sum = 0;\n    for (int i = 1; i <= 5; i++) {\n        sum = sum + i;\n    }\n    printf("%d\\n", 0);\n    return 0;\n}`,
+        expectedOutput: '15',
+        hint: 'Print sum instead of 0.',
+      },
+      {
+        id: 'c-functions',
+        title: 'Functions',
+        explanation:
+          'Functions break a program into reusable, named blocks that accept parameters and return a result.',
+        example: `#include <stdio.h>\n\nint add(int x, int y) {\n    return x + y;\n}\n\nint main() {\n    printf("%d\\n", add(4, 5));\n    return 0;\n}`,
+        exercisePrompt:
+          'Complete the square function so square(6) prints 36.',
+        starterCode: `#include <stdio.h>\n\nint square(int n) {\n    return n;\n}\n\nint main() {\n    printf("%d\\n", square(6));\n    return 0;\n}`,
+        expectedOutput: '36',
+        hint: 'Return n * n inside square().',
+      },
+      {
+        id: 'c-arrays',
+        title: 'Arrays',
+        explanation:
+          'An array stores multiple values of the same type in contiguous memory, indexed starting at 0.',
+        example: `#include <stdio.h>\n\nint main() {\n    int nums[] = {10, 20, 30};\n    printf("%d\\n", nums[1]);\n    return 0;\n}`,
+        exercisePrompt:
+          'Print the third element (index 2) of marks[] = {45, 72, 88, 91}.',
+        starterCode: `#include <stdio.h>\n\nint main() {\n    int marks[] = {45, 72, 88, 91};\n    printf("%d\\n", marks[0]);\n    return 0;\n}`,
+        expectedOutput: '88',
+        hint: 'Use marks[2] instead of marks[0].',
+      },
+    ],
+    assessment: [
+      {
+        id: 'c-q1',
+        question: 'Which format specifier prints an integer in C?',
+        options: ['%s', '%d', '%c', '%f'],
+        correctIdx: 1,
+        explanation: '%d is used for decimal integers, %f for floats, and %c for characters.',
+      },
+      {
+        id: 'c-q2',
+        question: 'What is the index of the first element in a C array?',
+        options: ['1', '-1', '0', 'Depends on size'],
+        correctIdx: 2,
+        explanation: 'Arrays in C are zero-indexed, so the first element is at index 0.',
+      },
+      {
+        id: 'c-q3',
+        question: 'Which header file provides printf()?',
+        options: ['<math.h>', '<stdlib.h>', '<stdio.h>', '<string.h>'],
+        correctIdx: 2,
+        explanation: '<stdio.h> stands for Standard Input Output header.',
+      },
+    ],
+  },
+  {
+    id: 'python',
+    name: 'Python',
+    shortName: 'Python',
+    runnerLang: 'python',
+    tagline: 'Readable, expressive syntax ideal for beginners, scripting, and AI.',
+    accent: '#0d9488',
+    topics: [
+      {
+        id: 'py-intro',
+        title: 'Introduction to Python',
+        explanation:
+          'Python uses clean indentation instead of curly braces and lets you print output immediately with print().',
+        example: `print("Hello from Python!")`,
+        exercisePrompt: 'Print "Python Ready" to the output console.',
+        starterCode: `print("Change this text")`,
+        expectedOutput: 'Python Ready',
+        hint: 'Pass "Python Ready" to print().',
+      },
+      {
+        id: 'py-vars',
+        title: 'Variables and data types',
+        explanation:
+          'In Python, you assign variables directly without declaring a type: name = "Ananya", age = 18, gpa = 9.1.',
+        example: `course = "Python 101"\ncredits = 4\nprint(course, credits)`,
+        exercisePrompt: 'Create year = 1 and print "Year: 1".',
+        starterCode: `year = 0\nprint("Year:", year)`,
+        expectedOutput: 'Year: 1',
+        hint: 'Set year = 1.',
+      },
+      {
+        id: 'py-operators',
+        title: 'Operators',
+        explanation:
+          'Python supports +, -, *, /, // (floor division), ** (exponentiation), and % (modulo).',
+        example: `print(2 ** 4)\nprint(17 % 5)`,
+        exercisePrompt: 'Calculate 3 raised to the power 4 using ** and print the result (81).',
+        starterCode: `result = 3 * 4\nprint(result)`,
+        expectedOutput: '81',
+        hint: 'Use 3 ** 4.',
+      },
+      {
+        id: 'py-cond',
+        title: 'Conditions',
+        explanation:
+          'Python uses if, elif, and else with a colon : and 4-space indentation for decision making.',
+        example: `temp = 32\nif temp > 30:\n    print("Warm")\nelse:\n    print("Cool")`,
+        exercisePrompt: 'Check if score = 85 is >= 80 and print "Distinction".',
+        starterCode: `score = 85\nif score >= 80:\n    print("Pass")`,
+        expectedOutput: 'Distinction',
+        hint: 'Change "Pass" to "Distinction".',
+      },
+      {
+        id: 'py-loops',
+        title: 'Loops',
+        explanation:
+          'for i in range(n) loops from 0 to n - 1. while loops continue while a condition is True.',
+        example: `for i in range(1, 4):\n    print(i)`,
+        exercisePrompt: 'Use a loop to compute the sum of 1..4 and print 10.',
+        starterCode: `total = 0\nfor i in range(1, 5):\n    total = total + i\nprint(0)`,
+        expectedOutput: '10',
+        hint: 'Print total instead of 0.',
+      },
+      {
+        id: 'py-functions',
+        title: 'Functions',
+        explanation:
+          'Define reusable functions using the def keyword followed by the function name and parameters.',
+        example: `def double(n):\n    return n * 2\n\nprint(double(9))`,
+        exercisePrompt: 'Fix triple(n) so print(triple(5)) outputs 15.',
+        starterCode: `def triple(n):\n    return n\n\nprint(triple(5))`,
+        expectedOutput: '15',
+        hint: 'Return n * 3.',
+      },
+    ],
+    assessment: [
+      {
+        id: 'py-q1',
+        question: 'How does Python define code blocks inside an if statement?',
+        options: ['Curly braces { }', 'Indentation', 'Semicolons ;', 'begin / end'],
+        correctIdx: 1,
+        explanation: 'Python uses consistent indentation (typically 4 spaces) to group statements.',
+      },
+      {
+        id: 'py-q2',
+        question: 'What does range(1, 4) produce?',
+        options: ['1, 2, 3, 4', '0, 1, 2, 3', '1, 2, 3', '1, 4'],
+        correctIdx: 2,
+        explanation: 'range(start, stop) includes start and stops before stop.',
+      },
+      {
+        id: 'py-q3',
+        question: 'Which keyword defines a function in Python?',
+        options: ['func', 'function', 'def', 'define'],
+        correctIdx: 2,
+        explanation: 'Python functions are declared with the def keyword.',
+      },
+    ],
+  },
+  {
+    id: 'java',
+    name: 'Java',
+    shortName: 'Java',
+    runnerLang: 'java',
+    tagline: 'Object-oriented programming power behind enterprise & Android apps.',
+    accent: '#ea580c',
+    topics: [
+      {
+        id: 'java-intro',
+        title: 'Introduction to Java',
+        explanation:
+          'Every Java program lives inside a class and starts at public static void main(String[] args). Use System.out.println() to print a line.',
+        example: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello Java!");\n    }\n}`,
+        exercisePrompt: 'Print "Java Foundations" using System.out.println.',
+        starterCode: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("Update me");\n    }\n}`,
+        expectedOutput: 'Java Foundations',
+        hint: 'Change "Update me" to "Java Foundations".',
+      },
+      {
+        id: 'java-vars',
+        title: 'Variables and data types',
+        explanation:
+          'Java is strongly typed: int for integers, double for decimals, boolean for true/false, and String for text.',
+        example: `public class Main {\n    public static void main(String[] args) {\n        int level = 1;\n        System.out.println("Level " + level);\n    }\n}`,
+        exercisePrompt: 'Declare int count = 25 and print "Count: 25".',
+        starterCode: `public class Main {\n    public static void main(String[] args) {\n        int count = 0;\n        System.out.println("Count: " + count);\n    }\n}`,
+        expectedOutput: 'Count: 25',
+        hint: 'Set int count = 25;',
+      },
+      {
+        id: 'java-operators',
+        title: 'Operators',
+        explanation:
+          'Arithmetic (+, -, *, /, %) and relational (>, <, ==, !=) operators work similarly to C.',
+        example: `public class Main {\n    public static void main(String[] args) {\n        System.out.println(15 - 4);\n    }\n}`,
+        exercisePrompt: 'Print the sum of 18 and 24 (42).',
+        starterCode: `public class Main {\n    public static void main(String[] args) {\n        int a = 18;\n        int b = 24;\n        System.out.println(a);\n    }\n}`,
+        expectedOutput: '42',
+        hint: 'Print a + b.',
+      },
+      {
+        id: 'java-cond',
+        title: 'Conditional statements',
+        explanation:
+          'Use if, else if, and else to branch logic based on boolean conditions.',
+        example: `public class Main {\n    public static void main(String[] args) {\n        int age = 19;\n        if (age >= 18) {\n            System.out.println("Eligible");\n        }\n    }\n}`,
+        exercisePrompt: 'Print "Approved" when score = 90 is >= 75.',
+        starterCode: `public class Main {\n    public static void main(String[] args) {\n        int score = 90;\n        if (score >= 75) {\n            System.out.println("Pending");\n        }\n    }\n}`,
+        expectedOutput: 'Approved',
+        hint: 'Change "Pending" to "Approved".',
+      },
+      {
+        id: 'java-loops',
+        title: 'Loops',
+        explanation:
+          'for and while loops let you repeat statements cleanly in Java.',
+        example: `public class Main {\n    public static void main(String[] args) {\n        for (int i = 1; i <= 3; i++) {\n            System.out.println(i * 10);\n        }\n    }\n}`,
+        exercisePrompt: 'Sum 1 + 2 + 3 + 4 in the loop and print 10.',
+        starterCode: `public class Main {\n    public static void main(String[] args) {\n        int total = 0;\n        for (int i = 1; i <= 4; i++) {\n            total = total + i;\n        }\n        System.out.println(0);\n    }\n}`,
+        expectedOutput: '10',
+        hint: 'Print total instead of 0.',
+      },
+      {
+        id: 'java-oop',
+        title: 'Introduction to OOP',
+        explanation:
+          'Object-Oriented Programming (OOP) models real-world entities using Classes (blueprints) and Objects (instances) with fields and methods.',
+        example: `public class Main {\n    public static void greetStudent(String name) {\n        System.out.println("Welcome, " + name);\n    }\n    public static void main(String[] args) {\n        greetStudent("Ananya");\n    }\n}`,
+        exercisePrompt: 'Call greetStudent("NeoPath") so it prints "Welcome, NeoPath".',
+        starterCode: `public class Main {\n    public static void greetStudent(String name) {\n        System.out.println("Welcome, " + name);\n    }\n    public static void main(String[] args) {\n        greetStudent("Guest");\n    }\n}`,
+        expectedOutput: 'Welcome, NeoPath',
+        hint: 'Pass "NeoPath" to greetStudent().',
+      },
+    ],
+    assessment: [
+      {
+        id: 'java-q1',
+        question: 'Which method is the entry point of a Java application?',
+        options: ['start()', 'run()', 'main()', 'init()'],
+        correctIdx: 2,
+        explanation: 'Java execution begins at public static void main(String[] args).',
+      },
+      {
+        id: 'java-q2',
+        question: 'In OOP, a class is best described as:',
+        options: ['A loop counter', 'A blueprint for objects', 'A compiler flag', 'A data type for decimals'],
+        correctIdx: 1,
+        explanation: 'A class defines the structure (fields and methods) used to create objects.',
+      },
+      {
+        id: 'java-q3',
+        question: 'Which keyword stores true or false values in Java?',
+        options: ['bool', 'boolean', 'flag', 'bit'],
+        correctIdx: 1,
+        explanation: 'Java uses the boolean primitive type.',
+      },
+    ],
+  },
+  {
+    id: 'javascript',
+    name: 'JavaScript',
+    shortName: 'JS',
+    runnerLang: 'javascript',
+    tagline: 'The language of interactive web pages, events, and modern apps.',
+    accent: '#ca8a04',
+    topics: [
+      {
+        id: 'js-vars',
+        title: 'Variables',
+        explanation:
+          'Use let for variables that can be reassigned and const for values that stay constant. Avoid var in modern JavaScript.',
+        example: `const college = "SRIT";\nlet year = 1;\nconsole.log(college, "Year", year);`,
+        exercisePrompt: 'Set const portal = "NeoPath" and log "NeoPath".',
+        starterCode: `const portal = "Demo";\nconsole.log(portal);`,
+        expectedOutput: 'NeoPath',
+        hint: 'Change "Demo" to "NeoPath".',
+      },
+      {
+        id: 'js-types',
+        title: 'Data types',
+        explanation:
+          'JavaScript has primitives (string, number, boolean, undefined, null) and objects/arrays.',
+        example: `const skills = ["HTML", "CSS", "JS"];\nconsole.log(skills.length);`,
+        exercisePrompt: 'Log the length of ["C", "Python", "Java", "JS"] (4).',
+        starterCode: `const langs = ["C", "Python", "Java", "JS"];\nconsole.log(0);`,
+        expectedOutput: '4',
+        hint: 'Log langs.length.',
+      },
+      {
+        id: 'js-functions',
+        title: 'Functions',
+        explanation:
+          'Functions can be written as function declarations or arrow functions: const add = (a, b) => a + b.',
+        example: `function multiply(a, b) {\n  return a * b;\n}\nconsole.log(multiply(5, 4));`,
+        exercisePrompt: 'Complete greet(name) so console.log(greet("Coder")) outputs "Hi, Coder!".',
+        starterCode: `function greet(name) {\n  return "Hello";\n}\nconsole.log(greet("Coder"));`,
+        expectedOutput: 'Hi, Coder!',
+        hint: 'Return `Hi, ${name}!`',
+      },
+      {
+        id: 'js-loops',
+        title: 'Conditions and loops',
+        explanation:
+          'Use if/else and for/while loops to control execution flow in JavaScript.',
+        example: `let sum = 0;\nfor (let i = 1; i <= 3; i++) {\n  sum += i;\n}\nconsole.log(sum);`,
+        exercisePrompt: 'Sum all numbers in [5, 10, 15] and log 30.',
+        starterCode: `const nums = [5, 10, 15];\nlet total = 0;\nfor (let i = 0; i < nums.length; i++) {\n  total += nums[i];\n}\nconsole.log(0);`,
+        expectedOutput: '30',
+        hint: 'Log total instead of 0.',
+      },
+      {
+        id: 'js-dom',
+        title: 'DOM introduction',
+        explanation:
+          'The Document Object Model (DOM) represents HTML elements as objects so JavaScript can read and update page content with document.getElementById() or querySelector().',
+        example: `// Example DOM update:\n// document.getElementById("title").textContent = "Updated!";\nconsole.log("DOM lets JS update HTML elements dynamically.");`,
+        exercisePrompt:
+          'Log the simulated DOM text: "Heading Updated" using the helper object below.',
+        starterCode: `const heading = { textContent: "Original" };\nheading.textContent = "Original";\nconsole.log(heading.textContent);`,
+        expectedOutput: 'Heading Updated',
+        hint: 'Assign heading.textContent = "Heading Updated";',
+      },
+      {
+        id: 'js-events',
+        title: 'Events',
+        explanation:
+          'Events (click, input, submit) let your code respond to user actions using addEventListener().',
+        example: `// button.addEventListener("click", () => console.log("Clicked!"));\nconsole.log("Event listeners connect user actions to functions.");`,
+        exercisePrompt:
+          'Trigger the simulated click handler so it logs "Button Clicked!".',
+        starterCode: `function onButtonClick() {\n  console.log("Waiting...");\n}\nonButtonClick();`,
+        expectedOutput: 'Button Clicked!',
+        hint: 'Change "Waiting..." to "Button Clicked!".',
+      },
+    ],
+    assessment: [
+      {
+        id: 'js-q1',
+        question: 'Which keyword declares a variable that cannot be reassigned?',
+        options: ['let', 'var', 'const', 'static'],
+        correctIdx: 2,
+        explanation: 'const creates a constant binding that cannot be reassigned.',
+      },
+      {
+        id: 'js-q2',
+        question: 'What does DOM stand for?',
+        options: [
+          'Data Object Model',
+          'Document Object Model',
+          'Dynamic Output Method',
+          'Display Order Manager',
+        ],
+        correctIdx: 1,
+        explanation: 'DOM stands for Document Object Model.',
+      },
+      {
+        id: 'js-q3',
+        question: 'Which method attaches an event handler to an HTML element?',
+        options: ['onEvent()', 'attachClick()', 'addEventListener()', 'bindAction()'],
+        correctIdx: 2,
+        explanation: 'element.addEventListener(eventName, handler) is the standard API.',
+      },
+    ],
+  },
+  {
+    id: 'htmlcss',
+    name: 'HTML & CSS',
+    shortName: 'HTML/CSS',
+    runnerLang: 'html',
+    tagline: 'Structure and style modern responsive web pages from scratch.',
+    accent: '#7c3aed',
+    topics: [
+      {
+        id: 'hc-structure',
+        title: 'HTML structure',
+        explanation:
+          'HTML documents start with <!DOCTYPE html>, followed by <html>, <head> (metadata), and <body> (visible content).',
+        example: `<!DOCTYPE html>\n<html>\n  <head><title>My Page</title></head>\n  <body><h1>Welcome</h1></body>\n</html>`,
+        exercisePrompt: 'Add an <h1> tag containing "My First Page" inside the HTML below.',
+        starterCode: `<div class="box">\n  <p>Edit this to include an h1 tag</p>\n</div>`,
+        expectedSubstrings: ['<h1>', 'My First Page', '</h1>'],
+        hint: 'Include <h1>My First Page</h1> in your HTML.',
+      },
+      {
+        id: 'hc-elements',
+        title: 'Elements and attributes',
+        explanation:
+          'HTML elements can have attributes like href on <a>, src and alt on <img>, or class and id for styling.',
+        example: `<a href="https://example.com" class="btn">Visit Site</a>`,
+        exercisePrompt: 'Create an <a> tag with href="https://neopat.edu" and text "Open Portal".',
+        starterCode: `<a href="#">Link</a>`,
+        expectedSubstrings: ['href="https://neopat.edu"', 'Open Portal'],
+        hint: 'Update href and link text to match the prompt.',
+      },
+      {
+        id: 'hc-forms',
+        title: 'Forms',
+        explanation:
+          'Forms collect user input using <form>, <label>, <input>, and <button type="submit">.',
+        example: `<form>\n  <label>Name:</label>\n  <input type="text" placeholder="Enter name" />\n  <button type="submit">Submit</button>\n</form>`,
+        exercisePrompt: 'Add an <input type="email" /> and a <button> inside <form>.',
+        starterCode: `<form>\n  <label>Email:</label>\n</form>`,
+        expectedSubstrings: ['<form>', 'type="email"', '<button'],
+        hint: 'Add <input type="email" /> and <button>Submit</button>.',
+      },
+      {
+        id: 'hc-selectors',
+        title: 'CSS selectors',
+        explanation:
+          'CSS selectors target HTML elements: element (p), class (.card), and ID (#header).',
+        example: `.card {\n  border: 1px solid #e5e9f2;\n  padding: 16px;\n}`,
+        exercisePrompt: 'Write a CSS rule for .title with color: #2563eb;',
+        starterCode: `.title {\n  font-size: 20px;\n}`,
+        expectedSubstrings: ['.title', 'color:', '#2563eb'],
+        hint: 'Add color: #2563eb; inside .title { ... }.',
+      },
+      {
+        id: 'hc-colors',
+        title: 'Colours and typography',
+        explanation:
+          'Use color, background-color, font-family, font-size, and font-weight to create clean, readable interfaces.',
+        example: `body {\n  font-family: Inter, sans-serif;\n  color: #111827;\n  background-color: #f4f6fa;\n}`,
+        exercisePrompt: 'Style .badge with background-color: #eff6ff and font-weight: 600.',
+        starterCode: `.badge {\n  padding: 6px 12px;\n}`,
+        expectedSubstrings: ['.badge', 'background-color:', 'font-weight:'],
+        hint: 'Add background-color and font-weight properties.',
+      },
+      {
+        id: 'hc-layout',
+        title: 'Layout fundamentals',
+        explanation:
+          'Flexbox (display: flex) and CSS Grid (display: grid) make aligning cards and building responsive layouts effortless.',
+        example: `.row {\n  display: flex;\n  gap: 16px;\n  align-items: center;\n}`,
+        exercisePrompt: 'Make .grid use display: flex and gap: 12px.',
+        starterCode: `.grid {\n  padding: 12px;\n}`,
+        expectedSubstrings: ['display: flex', 'gap: 12px'],
+        hint: 'Add display: flex; and gap: 12px; inside .grid.',
+      },
+    ],
+    assessment: [
+      {
+        id: 'hc-q1',
+        question: 'Which HTML tag defines the largest heading?',
+        options: ['<h6>', '<head>', '<h1>', '<header>'],
+        correctIdx: 2,
+        explanation: '<h1> is the top-level heading element.',
+      },
+      {
+        id: 'hc-q2',
+        question: 'Which CSS selector targets an element with class="card"?',
+        options: ['#card', '.card', '*card', 'card()'],
+        correctIdx: 1,
+        explanation: 'A dot (.) prefix selects by class name, whereas # selects by ID.',
+      },
+      {
+        id: 'hc-q3',
+        question: 'Which CSS property enables Flexbox layout?',
+        options: ['layout: flex', 'display: flex', 'position: flex', 'align: flex'],
+        correctIdx: 1,
+        explanation: 'display: flex turns a container into a flex container.',
+      },
+    ],
+  },
+];
