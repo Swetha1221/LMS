@@ -54,12 +54,13 @@ export default function LoginPage({ onLoginSuccess }) {
       onLoginSuccess({
         email: authorizedStudent.email,
         student: authorizedStudent,
+        role: 'student',
         mode: 'demo',
       });
       return true;
     }
 
-    setErrorMessage('Demo authentication failed for the selected academic year.');
+    setErrorMessage('Demo authentication failed for the selected account.');
     return false;
   }
 

@@ -230,10 +230,32 @@
 }
 
 .drive-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   font-weight: 600;
   color: var(--primary-blue);
   background: var(--primary-blue-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.drive-status-pill.eligible {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.drive-status-pill.not-eligible {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.drive-upcoming-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338ca;
+  background: #e0e7ff;
   padding: 2px 8px;
   border-radius: 999px;
 }

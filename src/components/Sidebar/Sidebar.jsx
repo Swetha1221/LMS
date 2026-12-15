@@ -14,6 +14,11 @@ import {
   FolderKanban,
   Sparkles,
   ScanSearch,
+  Target,
+  Building2,
+  Trophy,
+  Map,
+  BarChart3,
   X,
 } from 'lucide-react';
 import craffixLogo from '../../assets/craffixweb-logo.png';
@@ -58,23 +63,40 @@ const SHARED_SENIOR_ITEMS = [
   { id: 'Logic & Debugging Lab', label: 'Logic & Debug', icon: Bug },
 ];
 
+const PLACEMENT_NAV_ITEMS = [
+  { id: 'Readiness Score', label: 'Readiness', icon: Target, visKey: 'readinessScore' },
+  { id: 'Eligibility Matcher', label: 'Eligibility', icon: Building2, visKey: 'eligibilityMatcher' },
+  { id: 'Gamification', label: 'Gamification', icon: Trophy, visKey: 'gamification' },
+  { id: 'Roadmap', label: 'Roadmap', icon: Map, visKey: 'personalizedRoadmap' },
+  { id: 'Company Prep', label: 'Company Prep', icon: Briefcase, visKey: 'companyPrepHub' },
+  { id: 'Practice & Track', label: 'Practice & Track', icon: BarChart3, visKey: 'practiceTracker' },
+];
+
 export default function Sidebar({
   activeNav,
   onSelectNav,
   mobileOpen,
   onCloseMobile,
   academicYear = 3,
+  userRole = 'student',
+  featureVisibility = {},
 }) {
   const year = Number(academicYear) || 3;
+  const isStudent = userRole === 'student';
   const isFirstYear = year === 1;
   const isSecondYear = year === 2;
-  const coreItems = CORE_NAV_ITEMS.filter((item) => {
-    if (item.minYear && year < item.minYear) return false;
-    if (isSecondYear && item.hideForYear2) return false;
-    if (!isFirstYear && item.year1Only) return false;
-    return true;
-  });
-  const extraItems = isFirstYear
+  const coreItems = isStudent
+    ? CORE_NAV_ITEMS.filter((item) => {
+        if (item.minYear && year < item.minYear) return false;
+        if (isSecondYear && item.hideForYear2) return false;
+        if (!isFirstYear && item.year1Only) return false;
+        return true;
+      })
+    : [{ id: 'Dashboard', label: 'Dashboard', icon: LayoutGrid }];
+
+  const extraItems = !isStudent
+    ? []
+    : isFirstYear
     ? FIRST_YEAR_LABS_ITEMS
     : isSecondYear
     ? SECOND_YEAR_ITEMS
@@ -83,6 +105,10 @@ export default function Sidebar({
     : year === 4
     ? FOURTH_YEAR_ITEMS
     : SHARED_SENIOR_ITEMS;
+
+  const placementItems = PLACEMENT_NAV_ITEMS.filter(
+    (item) => featureVisibility[item.visKey] !== false
+  );
 
   return (
     <>
@@ -133,9 +159,33 @@ export default function Sidebar({
             );
           })}
 
-          <div className="sidebar-divider" aria-hidden="true" />
+          {extraItems.length > 0 && <div className="sidebar-divider" aria-hidden="true" />}
 
           {extraItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => {
+                  onSelectNav(item.id);
+                  onCloseMobile();
+                }}
+                title={item.id}
+              >
+                <span className="sidebar-nav-icon">
+                  <Icon size={16} strokeWidth={2} />
+                </span>
+                <span className="sidebar-nav-label">{item.label}</span>
+              </button>
+            );
+          })}
+
+          {placementItems.length > 0 && <div className="sidebar-divider" aria-hidden="true" />}
+
+          {placementItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
             return (

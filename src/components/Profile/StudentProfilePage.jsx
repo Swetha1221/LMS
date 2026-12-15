@@ -536,6 +536,15 @@ export default function StudentProfilePage({
     onNotify?.('Formatted portfolio resume downloaded.');
   }
 
+  const parsedCgpa =
+    student?.cgpa !== undefined &&
+    student?.cgpa !== null &&
+    String(student.cgpa).trim() !== ''
+      ? Number(student.cgpa)
+      : NaN;
+  const hasCgpa = Number.isFinite(parsedCgpa);
+  const formattedCgpa = hasCgpa ? parsedCgpa.toFixed(2) : null;
+
   return (
     <div className="pf-page">
       {/* Top Bar */}
@@ -628,28 +637,47 @@ export default function StudentProfilePage({
             </div>
           </div>
 
-          <div className="pf-completion-box">
-            <div className="pf-completion-head">
-              <span>Portfolio Completion</span>
-              <strong>{completionPct}%</strong>
+          <div className="pf-overview-right">
+            <div className="pf-cgpa-card" aria-label="Academic CGPA">
+              <div className="pf-cgpa-icon" aria-hidden="true">
+                <GraduationCap size={22} />
+              </div>
+              <div className="pf-cgpa-content">
+                <span className="pf-cgpa-label">CGPA</span>
+                {hasCgpa ? (
+                  <div className="pf-cgpa-value">
+                    <span className="pf-cgpa-score">{formattedCgpa}</span>
+                    <span className="pf-cgpa-scale">/ 10.00</span>
+                  </div>
+                ) : (
+                  <span className="pf-cgpa-empty">Not Updated</span>
+                )}
+              </div>
             </div>
-            <div className="pf-completion-bar">
-              <div
-                className="pf-completion-fill"
-                style={{ width: `${completionPct}%` }}
-              />
+
+            <div className="pf-completion-box">
+              <div className="pf-completion-head">
+                <span>Portfolio Completion</span>
+                <strong>{completionPct}%</strong>
+              </div>
+              <div className="pf-completion-bar">
+                <div
+                  className="pf-completion-fill"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+              <button
+                type="button"
+                className="pf-edit-profile-btn"
+                onClick={() => {
+                  setOverviewDraft(student);
+                  setShowOverviewModal(true);
+                }}
+              >
+                <Edit3 size={14} />
+                <span>Edit Personal &amp; Education</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="pf-edit-profile-btn"
-              onClick={() => {
-                setOverviewDraft(student);
-                setShowOverviewModal(true);
-              }}
-            >
-              <Edit3 size={14} />
-              <span>Edit Personal &amp; Education</span>
-            </button>
           </div>
         </div>
       </section>

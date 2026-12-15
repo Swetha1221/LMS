@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Briefcase,
   Calendar,
@@ -6,15 +6,61 @@ import {
   ShieldCheck,
   GraduationCap,
   ArrowRight,
+  AlertCircle,
 } from 'lucide-react';
+import { analyzeDriveEligibility } from '../../utils/driveEligibility';
+import CgpaGapIndicator from '../Drives/CgpaGapIndicator';
 import './DashboardTabs.css';
 
-export default function DrivesTab({ drives, searchQuery, onViewDetails }) {
-  const filtered = drives.filter(
-    (drive) =>
-      drive.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      drive.role.toLowerCase().includes(searchQuery.toLowerCase())
+const DRIVE_FILTERS = [
+  { id: 'all', label: 'All Drives' },
+  { id: 'eligible', label: 'Eligible' },
+  { id: 'not-eligible', label: 'Not Eligible' },
+  { id: 'upcoming', label: 'Upcoming' },
+];
+
+export default function DrivesTab({
+  drives,
+  student,
+  searchQuery = '',
+  onViewDetails,
+}) {
+  const [activeFilter, setActiveFilter] = useState('all');
+
+  const analyzedDrives = useMemo(
+    () =>
+      drives.map((drive) => ({
+        drive,
+        analysis: analyzeDriveEligibility(drive, student),
+      })),
+    [drives, student]
   );
+
+  const filterCounts = useMemo(
+    () => ({
+      all: analyzedDrives.length,
+      eligible: analyzedDrives.filter((item) => item.analysis.isEligible).length,
+      'not-eligible': analyzedDrives.filter((item) => !item.analysis.isEligible)
+        .length,
+      upcoming: analyzedDrives.filter((item) => item.analysis.isUpcoming).length,
+    }),
+    [analyzedDrives]
+  );
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return analyzedDrives.filter(({ drive, analysis }) => {
+      const matchesQuery =
+        drive.company.toLowerCase().includes(query) ||
+        drive.role.toLowerCase().includes(query);
+      if (!matchesQuery) return false;
+
+      if (activeFilter === 'eligible') return analysis.isEligible;
+      if (activeFilter === 'not-eligible') return !analysis.isEligible;
+      if (activeFilter === 'upcoming') return analysis.isUpcoming;
+      return true;
+    });
+  }, [analyzedDrives, searchQuery, activeFilter]);
 
   return (
     <section className="np-card tab-section-card">
@@ -22,19 +68,34 @@ export default function DrivesTab({ drives, searchQuery, onViewDetails }) {
         <div>
           <h3 className="np-card-title">Campus Placement Drives</h3>
           <p className="tab-section-sub">
-            Eligible &amp; upcoming company drives for Batch 2027
+            Personalized CGPA gap &amp; eligibility analysis for every company drive
           </p>
+        </div>
+
+        <div className="tab-filter-pills" role="tablist" aria-label="Filter drives">
+          {DRIVE_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={activeFilter === f.id}
+              className={`filter-pill ${activeFilter === f.id ? 'active' : ''}`}
+              onClick={() => setActiveFilter(f.id)}
+            >
+              {f.label} ({filterCounts[f.id]})
+            </button>
+          ))}
         </div>
       </div>
 
       {filtered.length === 0 ? (
         <div className="tab-empty-state">
           <Briefcase size={30} />
-          <p>No placement drives match your search.</p>
+          <p>No placement drives match your filter or search.</p>
         </div>
       ) : (
         <div className="drives-list">
-          {filtered.map((drive) => (
+          {filtered.map(({ drive, analysis }) => (
             <div key={drive.id} className="drive-row-card">
               <div className="drive-left-wrap">
                 <div
@@ -48,7 +109,24 @@ export default function DrivesTab({ drives, searchQuery, onViewDetails }) {
                   <div className="drive-company-row">
                     <h4 className="drive-company">{drive.company}</h4>
                     <span className="drive-ctc">{drive.ctc}</span>
-                    <span className="drive-status-pill">{drive.status}</span>
+                    <span
+                      className={`drive-status-pill ${
+                        analysis.isEligible ? 'eligible' : 'not-eligible'
+                      }`}
+                    >
+                      {analysis.isEligible ? (
+                        <>
+                          <CheckCircle2 size={11} /> Eligible
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle size={11} /> Not Eligible
+                        </>
+                      )}
+                    </span>
+                    {analysis.isUpcoming && (
+                      <span className="drive-upcoming-pill">Upcoming</span>
+                    )}
                     {drive.registered && (
                       <span className="drive-reg-pill">
                         <CheckCircle2 size={12} /> Registered
@@ -61,13 +139,16 @@ export default function DrivesTab({ drives, searchQuery, onViewDetails }) {
                       <Calendar size={13} /> Drive: {drive.driveDate}
                     </span>
                     <span>
-                      <ShieldCheck size={13} /> Min CGPA: {drive.minCgpa}
+                      <ShieldCheck size={13} /> Min CGPA:{' '}
+                      {analysis.requiredCgpaLabel}
                     </span>
                     <span>
                       <GraduationCap size={13} />{' '}
                       {drive.eligibleDepartments?.join(', ')}
                     </span>
                   </div>
+
+                  <CgpaGapIndicator analysis={analysis} compact />
                 </div>
               </div>
 

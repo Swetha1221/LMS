@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ArrowLeft,
-  Building2,
   MapPin,
   Globe,
   Briefcase,
@@ -14,6 +13,8 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react';
+import { analyzeDriveEligibility } from '../../utils/driveEligibility';
+import CgpaGapIndicator from './CgpaGapIndicator';
 import './DriveDetailsPage.css';
 
 export default function DriveDetailsPage({
@@ -25,10 +26,11 @@ export default function DriveDetailsPage({
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showApplicationModal, setShowApplicationModal] = useState(false);
 
-  const studentCgpa = parseFloat(student.cgpa || '0');
-  const meetsCgpa = studentCgpa >= (drive.minCgpa || 0);
-  const meetsBatch = !drive.graduationYear || student.batch === drive.graduationYear;
-  const isEligible = meetsCgpa && meetsBatch;
+  const analysis = useMemo(
+    () => analyzeDriveEligibility(drive, student),
+    [drive, student]
+  );
+  const { isEligible } = analysis;
   const canApply = isEligible && drive.applicationOpen && !drive.registered;
 
   function handleConfirm() {
@@ -153,7 +155,8 @@ export default function DriveDetailsPage({
             <span className={`dd-elig-badge ${isEligible ? 'ok' : 'no'}`}>
               {isEligible ? (
                 <>
-                  <CheckCircle2 size={13} /> Eligible (Your CGPA: {student.cgpa})
+                  <CheckCircle2 size={13} /> Eligible (Your CGPA:{' '}
+                  {analysis.studentCgpaLabel})
                 </>
               ) : (
                 <>
@@ -163,22 +166,51 @@ export default function DriveDetailsPage({
             </span>
           </div>
 
+          <CgpaGapIndicator analysis={analysis} />
+
           <div className="dd-kv-grid">
             <div className="dd-kv-item">
               <span>Minimum CGPA</span>
-              <strong>{drive.minCgpa}</strong>
+              <strong>{analysis.requiredCgpaLabel}</strong>
+            </div>
+            <div className="dd-kv-item">
+              <span>Your CGPA &amp; Gap</span>
+              <strong>
+                {analysis.studentCgpaLabel}
+                {analysis.cgpaStatus === 'shortfall'
+                  ? ` (Short by ${analysis.cgpaGapLabel})`
+                  : analysis.cgpaStatus === 'eligible'
+                  ? ' (Eligible)'
+                  : ''}
+              </strong>
             </div>
             <div className="dd-kv-item">
               <span>Eligible Departments</span>
-              <strong>{drive.eligibleDepartments?.join(', ')}</strong>
+              <strong className={analysis.meetsDepartment ? '' : 'text-red'}>
+                {drive.eligibleDepartments?.join(', ')}{' '}
+                {analysis.meetsDepartment ? '✓' : '(Mismatch)'}
+              </strong>
             </div>
             <div className="dd-kv-item">
               <span>Degree Programmes</span>
-              <strong>{drive.eligibleDegrees?.join(' / ')}</strong>
+              <strong className={analysis.meetsDegree ? '' : 'text-red'}>
+                {drive.eligibleDegrees?.join(' / ')}{' '}
+                {analysis.meetsDegree ? '✓' : '(Mismatch)'}
+              </strong>
             </div>
             <div className="dd-kv-item">
               <span>Graduation Year</span>
-              <strong>Batch {drive.graduationYear}</strong>
+              <strong className={analysis.meetsBatch ? '' : 'text-red'}>
+                Batch {drive.graduationYear}{' '}
+                {analysis.meetsBatch ? '✓' : `(Yours: ${student?.batch || 'N/A'})`}
+              </strong>
+            </div>
+            <div className="dd-kv-item">
+              <span>Your Standing Arrears</span>
+              <strong className={analysis.meetsArrears ? '' : 'text-red'}>
+                {analysis.studentArrears}{' '}
+                {analysis.meetsArrears ? '(Meets policy)' : '(Exceeds policy)'}
+              </strong>
             </div>
             <div className="dd-kv-item full">
               <span>Backlogs / Arrears Policy</span>
@@ -187,7 +219,10 @@ export default function DriveDetailsPage({
             {drive.otherEligibility && (
               <div className="dd-kv-item full">
                 <span>Other Conditions</span>
-                <strong>{drive.otherEligibility}</strong>
+                <strong className={analysis.meetsPercentage ? '' : 'text-red'}>
+                  {drive.otherEligibility}
+                  {!analysis.meetsPercentage ? ' (Not Met)' : ''}
+                </strong>
               </div>
             )}
           </div>
@@ -302,9 +337,28 @@ export default function DriveDetailsPage({
             <strong>{drive.ctc}</strong>
           </div>
           <div>
+            <span>CGPA Standing</span>
+            <strong
+              className={
+                analysis.cgpaStatus === 'shortfall' ||
+                analysis.cgpaStatus === 'missing_profile'
+                  ? 'text-red'
+                  : 'text-green'
+              }
+            >
+              {analysis.cgpaStatus === 'no_restriction'
+                ? 'No CGPA restriction'
+                : analysis.cgpaStatus === 'missing_profile'
+                ? 'Update your academic profile'
+                : analysis.cgpaStatus === 'shortfall'
+                ? `${analysis.studentCgpaLabel} / ${analysis.requiredCgpaLabel} (Short by ${analysis.cgpaGapLabel})`
+                : `${analysis.studentCgpaLabel} / ${analysis.requiredCgpaLabel} (Eligible)`}
+            </strong>
+          </div>
+          <div>
             <span>Eligibility Status</span>
             <strong className={isEligible ? 'text-green' : 'text-red'}>
-              {isEligible ? drive.status : 'Not Eligible'}
+              {isEligible ? 'Eligible' : 'Not Eligible'}
             </strong>
           </div>
           <div>

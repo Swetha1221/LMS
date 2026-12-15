@@ -96,6 +96,47 @@ import { SAMPLE_INTERNSHIPS, loadInternshipApplications, saveInternshipApplicati
 import { loadCareerStudioState, saveCareerStudioState } from './data/careerStudioData';
 import { loadThirdYearCodexProgress, saveThirdYearCodexProgress, computeThirdYearCodexSummary } from './data/thirdYearCodexData';
 import { loadTechDetectiveState, saveTechDetectiveState } from './utils/techDetectiveStorage';
+import { ROLE_ACCOUNTS } from './data/placementSystemData';
+import {
+  loadCentralState,
+  saveCentralState,
+  resetCentralState,
+  generateSmartAlerts,
+} from './services/placementCentralService';
+import PlacementReadinessPage from './features/placement-readiness/PlacementReadinessPage';
+import EligibilityMatcherPage from './features/eligibility-matcher/EligibilityMatcherPage';
+import GamificationPage from './features/gamification/GamificationPage';
+import {
+  applyXpEventToStudent,
+  buildDailyQuests,
+  STREAK_MILESTONES,
+  getTodayIso,
+} from './services/xpUniverseService';
+import PersonalizedRoadmapPage from './features/personalized-roadmap/PersonalizedRoadmapPage';
+import RoadmapMilestonePage from './features/personalized-roadmap/RoadmapMilestonePage';
+import RoadmapLearnPage from './features/personalized-roadmap/RoadmapLearnPage';
+import { RoadmapPracticeListPage, RoadmapPracticeActivityPage } from './features/personalized-roadmap/RoadmapPracticePages';
+import RoadmapAssessPage from './features/personalized-roadmap/RoadmapAssessPage';
+import RoadmapAnalysePage from './features/personalized-roadmap/RoadmapAnalysePage';
+import RoadmapAnalyticsPage from './features/personalized-roadmap/RoadmapAnalyticsPage';
+import { getRoadmapAssessmentById, getRoadmapPracticeExam } from './data/roadmapExamAdapter';
+import { getAdvancedRoadmapState } from './services/placementCentralService';
+import CompanyPrepHubPage from './features/company-preparation/CompanyPrepHubPage';
+import AvailableTestsPage from './features/company-preparation/exam/AvailableTestsPage';
+import TestInstructions from './features/company-preparation/exam/TestInstructions';
+import SystemCheck from './features/company-preparation/exam/SystemCheck';
+import CompanyExamPage from './features/company-preparation/exam/CompanyExamPage';
+import SubmitConfirmationPage from './features/company-preparation/exam/SubmitConfirmationPage';
+import TestResult from './features/company-preparation/exam/TestResult';
+import QuestionReviewPage from './features/company-preparation/exam/QuestionReviewPage';
+import CompanyPracticeTestPage from './features/company-preparation/exam/CompanyPracticeTestPage';
+import { getTestById, getCompanyPracticeTest } from './data/companyTestsData';
+import { getTestResult, clearExamSessionForRetake } from './utils/companyExamStorage';
+import PracticeTrackerPage from './features/practice-tracker/PracticeTrackerPage';
+import CodingPracticePage from './features/practice-tracker/CodingPracticePage';
+import { getPracticeTestById } from './data/practiceTestsData';
+import RolePortalOverview from './features/portals/RolePortalOverview';
+import StudentPlacementWidget from './features/portals/StudentPlacementWidget';
 import './App.css';
 
 function normalizePath(pathname) {
@@ -132,6 +173,14 @@ export default function App() {
     status: 'All',
   });
   const [drivesCatalog, setDrivesCatalog] = useState(PLACEMENT_DRIVES);
+  const [centralState, setCentralState] = useState(() => loadCentralState());
+  const [currentRole, setCurrentRole] = useState(
+    () => sessionStorage.getItem('neopat_demo_role') || 'student'
+  );
+  const [roleUser, setRoleUser] = useState(() => {
+    const savedEmail = sessionStorage.getItem('neopat_demo_email');
+    return savedEmail ? ROLE_ACCOUNTS[savedEmail.toLowerCase()] || null : null;
+  });
   const [studentProfile, setStudentProfile] = useState(() => {
     const savedEmail = sessionStorage.getItem('neopat_demo_email');
     return resolveStudentByEmail(savedEmail) || { ...STUDENT_PROFILE, academicYear: 3, yearLabel: '3rd Year' };
@@ -227,6 +276,17 @@ export default function App() {
     });
     if (activityCategory && activityRef) {
       updateFyProgress((prev) => appendActivityEvent(prev, activityCategory, activityRef));
+      if (currentRole === 'student' && activeCentralStudent) {
+        updateCentralStudent(activeCentralStudent.registerNumber, (s) =>
+          applyXpEventToStudent(s, {
+            dedupeKey: `y3-codex:${activityRef}`,
+            amount: 20,
+            title: `Year 3 Career Studio / CodeX: ${activityRef}`,
+            category: 'year3',
+            questType: 'roadmap',
+          })
+        );
+      }
     }
   }
 
@@ -238,6 +298,17 @@ export default function App() {
     });
     if (activityCategory && activityRef) {
       updateFyProgress((prev) => appendActivityEvent(prev, activityCategory, activityRef));
+      if (currentRole === 'student' && activeCentralStudent) {
+        updateCentralStudent(activeCentralStudent.registerNumber, (s) =>
+          applyXpEventToStudent(s, {
+            dedupeKey: `y2-codex:${activityRef}`,
+            amount: 20,
+            title: `Year 2 CodeX Lab: ${activityRef}`,
+            category: 'year2',
+            questType: 'roadmap',
+          })
+        );
+      }
     }
   }
 
@@ -262,13 +333,26 @@ export default function App() {
   };
 
   function appendUniqueProgress(field, id) {
+    let added = false;
     updateFyProgress((prev) => {
       const list = prev[field] || [];
       if (list.includes(id)) return prev;
+      added = true;
       const updated = { ...prev, [field]: [...list, id] };
       const category = FIELD_TO_ACTIVITY_CATEGORY[field] || 'coding';
       return appendActivityEvent(updated, category, `${field}:${id}`);
     });
+    if (added && currentRole === 'student' && activeCentralStudent) {
+      updateCentralStudent(activeCentralStudent.registerNumber, (s) =>
+        applyXpEventToStudent(s, {
+          dedupeKey: `y1:${field}:${id}`,
+          amount: 15,
+          title: `Year 1 Mission Completed (${id})`,
+          category: 'year1',
+          questType: field === 'fundamentalsCompleted' ? 'roadmap' : 'coding',
+        })
+      );
+    }
   }
 
   const firstYearRewards = useMemo(
@@ -280,6 +364,32 @@ export default function App() {
     setPortfolio((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
       saveStudentPortfolio(studentProfile.registerNumber, next);
+      updateCentralStudent(studentProfile.registerNumber, (s) => {
+        const nextSkills = Array.isArray(next.skills)
+          ? Array.from(new Set([...(s.skills || []), ...next.skills]))
+          : s.skills;
+        const nextCerts = Array.isArray(next.certifications)
+          ? Array.from(
+              new Set([
+                ...(s.certifications || []),
+                ...next.certifications.map((c) => c.title || c).filter(Boolean),
+              ])
+            )
+          : s.certifications;
+        const nextProjects = Array.isArray(next.projects) && next.projects.length > (s.projects?.length || 0)
+          ? next.projects.map((p, i) => ({
+              id: p.id || `port-${i}`,
+              title: p.title,
+              tech: p.techStack || p.tech || '',
+            }))
+          : s.projects;
+        return {
+          ...s,
+          skills: nextSkills,
+          certifications: nextCerts,
+          projects: nextProjects,
+        };
+      });
       return next;
     });
   }
@@ -421,6 +531,20 @@ export default function App() {
     setTechDetectiveState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
       saveTechDetectiveState(studentProfile.registerNumber, next);
+      const prevSolved = prev?.solvedCases || [];
+      const nextSolved = next?.solvedCases || [];
+      const newlySolved = nextSolved.filter((c) => !prevSolved.includes(c));
+      if (newlySolved.length > 0 && currentRole === 'student' && activeCentralStudent) {
+        updateCentralStudent(activeCentralStudent.registerNumber, (s) =>
+          applyXpEventToStudent(s, {
+            dedupeKey: `y4-td:${newlySolved[0]}`,
+            amount: 30,
+            title: `Year 4 TechDetective Case Solved (${newlySolved[0]})`,
+            category: 'year4',
+            questType: 'practice',
+          })
+        );
+      }
       return next;
     });
   }
@@ -620,6 +744,559 @@ export default function App() {
     }
   }
 
+  function updateCentral(updater) {
+    setCentralState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveCentralState(next);
+      return next;
+    });
+  }
+
+  function updateCentralStudent(registerNumber, updater) {
+    updateCentral((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.registerNumber === registerNumber ? updater(s) : s
+      ),
+    }));
+  }
+
+  const activeCentralStudent = useMemo(
+    () =>
+      centralState.students.find(
+        (s) => s.registerNumber === studentProfile.registerNumber
+      ) || centralState.students[0],
+    [centralState.students, studentProfile.registerNumber]
+  );
+
+  const combinedNotifications = useMemo(() => {
+    if (currentRole !== 'student' || !activeCentralStudent) return notifications;
+    const smart = generateSmartAlerts(
+      activeCentralStudent,
+      centralState.companies,
+      centralState.customAlerts,
+      centralState.readAlertIds
+    ).map((a) => ({
+      id: a.id,
+      title: `${a.title} — ${a.message}`,
+      time: 'Smart Alert',
+      unread: a.unread,
+    }));
+    return [...smart.slice(0, 4), ...notifications];
+  }, [currentRole, activeCentralStudent, centralState, notifications]);
+
+  function handleCompleteLearnItem(registerNumber, item) {
+    let awarded = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const yr = Number(s.academicYear) || 1;
+      const details = s.roadmapDetails?.[yr] || {};
+      const learned = details.learnedIds || [];
+      if (learned.includes(item.id)) return s;
+      awarded = true;
+      const xpVal = item.xp || 15;
+      return {
+        ...s,
+        roadmapDetails: {
+          ...(s.roadmapDetails || {}),
+          [yr]: { ...details, learnedIds: [...learned, item.id] },
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    notify(
+      awarded
+        ? `Learned "${item.title}"! +${item.xp || 15} XP earned.`
+        : `"${item.title}" already marked learned.`
+    );
+  }
+
+  function handleCompletePracticeItem(registerNumber, milestoneId, pItem, stats, evidence = null) {
+    let firstTime = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const yr = Number(s.academicYear) || 1;
+      const details = s.roadmapDetails?.[yr] || {};
+      const practiced = details.practicedIds || [];
+      firstTime = !practiced.includes(pItem.id);
+      const xpVal = firstTime ? pItem.xp || 25 : 0;
+      const attempts = details.practiceAttempts || [];
+      const nextAttempts = [
+        ...attempts,
+        {
+          itemId: pItem.id,
+          milestoneId,
+          topic: pItem.topic || 'General',
+          correct: stats?.correct || 1,
+          total: stats?.total || 1,
+          timeSec: stats?.timeSec || 40,
+          timestamp: Date.now(),
+        },
+      ];
+      const nextProjectNotes =
+        evidence !== null
+          ? { ...(details.projectNotes || {}), [pItem.id]: evidence }
+          : details.projectNotes || {};
+
+      const cs = s.codingStats || { attempted: 0, solved: 0, easy: 0, medium: 0, hard: 0, accuracy: 75 };
+      const nextCoding =
+        firstTime && pItem.type === 'coding'
+          ? {
+              ...cs,
+              attempted: cs.attempted + 1,
+              solved: cs.solved + 1,
+              easy: (cs.easy || 0) + 1,
+              accuracy: Math.min(100, Math.round(((cs.solved + 1) / (cs.attempted + 1)) * 100)),
+            }
+          : cs;
+
+      return {
+        ...s,
+        codingStats: nextCoding,
+        roadmapDetails: {
+          ...(s.roadmapDetails || {}),
+          [yr]: {
+            ...details,
+            practicedIds: firstTime ? [...practiced, pItem.id] : practiced,
+            practiceAttempts: nextAttempts,
+            projectNotes: nextProjectNotes,
+          },
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    notify(
+      firstTime
+        ? `Practice "${pItem.title}" completed! +${pItem.xp || 25} XP earned.`
+        : `Practice attempt recorded for "${pItem.title}".`
+    );
+  }
+
+  function handleSubmitRoadmapAssessment(registerNumber, milestoneId, attempt) {
+    let firstPass = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const yr = Number(s.academicYear) || 1;
+      const details = s.roadmapDetails?.[yr] || {};
+      const prevAttempts = details.assessmentAttempts || [];
+      const hadPassed = prevAttempts.some((a) => a.milestoneId === milestoneId && a.passed);
+      firstPass = attempt.passed && !hadPassed;
+      const xpVal = firstPass ? attempt.xp || 45 : 0;
+      return {
+        ...s,
+        roadmapDetails: {
+          ...(s.roadmapDetails || {}),
+          [yr]: {
+            ...details,
+            assessmentAttempts: [...prevAttempts, attempt],
+          },
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    notify(
+      firstPass
+        ? `Assessment passed with ${attempt.scorePct}%! +${attempt.xp || 45} XP earned.`
+        : `Assessment recorded: ${attempt.scorePct}%.`
+    );
+  }
+
+  function handleConfirmRoadmapAnalysis(registerNumber, milestoneId, milestoneObj) {
+    let firstTime = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const yr = Number(s.academicYear) || 1;
+      const details = s.roadmapDetails?.[yr] || {};
+      const analyzed = details.analyzedMilestoneIds || [];
+      if (analyzed.includes(milestoneId)) return s;
+      firstTime = true;
+      const xpVal = milestoneObj?.xpReward || 80;
+      return {
+        ...s,
+        roadmapDetails: {
+          ...(s.roadmapDetails || {}),
+          [yr]: {
+            ...details,
+            analyzedMilestoneIds: [...analyzed, milestoneId],
+          },
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    if (firstTime) {
+      notify(`Milestone "${milestoneObj?.title}" completed! +${milestoneObj?.xpReward || 80} XP & next milestone unlocked!`);
+    }
+  }
+
+  function handleUpdatePassingThreshold(val) {
+    const clamped = Math.max(40, Math.min(95, Number(val) || 60));
+    updateCentral((prev) => ({
+      ...prev,
+      gamificationConfig: {
+        ...prev.gamificationConfig,
+        roadmapPassingScore: clamped,
+      },
+    }));
+    notify(`Roadmap milestone passing score updated to ${clamped}%.`);
+  }
+
+  function handleTogglePrepTopic(registerNumber, companyId, topicId) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.companyPrepTopic || 25;
+    updateCentralStudent(registerNumber, (s) => {
+      const cur = s.companyPrepProgress?.[companyId] || [];
+      const exists = cur.includes(topicId);
+      const nextTopics = exists ? cur.filter((id) => id !== topicId) : [...cur, topicId];
+      const nextStudent = {
+        ...s,
+        companyPrepProgress: { ...(s.companyPrepProgress || {}), [companyId]: nextTopics },
+      };
+      if (exists) return nextStudent;
+      return applyXpEventToStudent(nextStudent, {
+        dedupeKey: `prep-topic:${companyId}:${topicId}`,
+        amount: xpVal,
+        title: `Completed ${companyId.toUpperCase()} Prep Topic`,
+        category: 'roadmap',
+        questType: 'roadmap',
+      });
+    });
+    notify('Company preparation progress saved!');
+  }
+
+  function handleCompleteCompanyAssessment(registerNumber, company, correct, total) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.technicalAssessment || 40;
+    updateCentralStudent(registerNumber, (s) =>
+      applyXpEventToStudent(s, {
+        dedupeKey: null,
+        amount: xpVal,
+        title: `${company.name} Assessment (${correct}/${total})`,
+        category: 'practice',
+        questType: 'practice',
+      })
+    );
+    notify(`${company.name} sample assessment completed: ${correct}/${total} (+${xpVal} XP)`);
+  }
+
+  function handleRecordCodingSolve(registerNumber, problem, lang) {
+    const xpVal = problem.xp || centralState.gamificationConfig?.xpRules?.codingSolve || 25;
+    let alreadySolved = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const cs = s.codingStats || { attempted: 0, solved: 0, easy: 0, medium: 0, hard: 0, accuracy: 75, solvedProblemIds: [] };
+      const solvedIds = Array.isArray(cs.solvedProblemIds) ? cs.solvedProblemIds : [];
+      alreadySolved = solvedIds.includes(problem.id);
+      const langs = new Set(s.languages || []);
+      langs.add(lang);
+      if (alreadySolved) {
+        return { ...s, languages: Array.from(langs), lastActiveDaysAgo: 0 };
+      }
+      const solved = cs.solved + 1;
+      const attempted = cs.attempted + 1;
+      const diffKey = problem.difficulty.toLowerCase();
+      return applyXpEventToStudent(
+        {
+          ...s,
+          languages: Array.from(langs),
+          codingStats: {
+            ...cs,
+            attempted,
+            solved,
+            solvedProblemIds: [...solvedIds, problem.id],
+            [diffKey]: (cs[diffKey] || 0) + 1,
+            accuracy: Math.min(100, Math.round((solved / attempted) * 100)),
+          },
+        },
+        {
+          dedupeKey: `coding:${problem.id}`,
+          amount: xpVal,
+          title: `Solved ${problem.title}`,
+          category: 'coding',
+          questType: 'coding',
+        }
+      );
+    });
+    notify(
+      alreadySolved
+        ? `Re-practiced "${problem.title}" in ${lang} (XP already claimed).`
+        : `Solved "${problem.title}" in ${lang}! +${xpVal} XP earned.`
+    );
+  }
+
+  function handleRecordAptitudeTest(registerNumber, category, pct) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.aptitudeTest || 35;
+    updateCentralStudent(registerNumber, (s) => {
+      const apt = s.aptitudeStats || { testsTaken: 0, avgScore: 0, quant: 60, logical: 60, verbal: 60, history: [] };
+      const nextCount = apt.testsTaken + 1;
+      const nextAvg = Math.round((apt.avgScore * apt.testsTaken + pct) / nextCount);
+      const field = category.toLowerCase().includes('quant')
+        ? 'quant'
+        : category.toLowerCase().includes('logical')
+        ? 'logical'
+        : 'verbal';
+      return applyXpEventToStudent(
+        {
+          ...s,
+          aptitudeStats: {
+            ...apt,
+            testsTaken: nextCount,
+            avgScore: nextAvg,
+            [field]: Math.round(((apt[field] || 60) + pct) / 2),
+            history: [
+              { date: new Date().toISOString().slice(0, 10), topic: category, score: pct, total: 100 },
+              ...(apt.history || []),
+            ],
+          },
+        },
+        {
+          dedupeKey: null,
+          amount: xpVal,
+          title: `${category} (${pct}%)`,
+          category: 'practice',
+          questType: 'practice',
+        }
+      );
+    });
+    notify(`${category} completed with ${pct}%! +${xpVal} XP earned.`);
+  }
+
+  function handleRecordTechAssessment(registerNumber, topicId, pct) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.technicalAssessment || 40;
+    updateCentralStudent(registerNumber, (s) =>
+      applyXpEventToStudent(
+        {
+          ...s,
+          techStats: {
+            ...(s.techStats || {}),
+            [topicId]: Math.max(s.techStats?.[topicId] || 0, pct),
+          },
+        },
+        {
+          dedupeKey: null,
+          amount: xpVal,
+          title: `${topicId.toUpperCase()} Technical Assessment (${pct}%)`,
+          category: 'practice',
+          questType: 'practice',
+        }
+      )
+    );
+    notify(`${topicId.toUpperCase()} assessment scored ${pct}%! +${xpVal} XP earned.`);
+  }
+
+  function handleRecordInterviewPractice(registerNumber, type, selfScore) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.interviewPractice || 30;
+    updateCentralStudent(registerNumber, (s) => {
+      const iv = s.interviewStats || { technicalMock: 0, hrMock: 0, communicationScore: 70, selfAssessment: 70 };
+      return {
+        ...s,
+        interviewStats: {
+          ...iv,
+          technicalMock: type === 'technical' ? iv.technicalMock + 1 : iv.technicalMock,
+          hrMock: type === 'hr' ? iv.hrMock + 1 : iv.hrMock,
+          communicationScore: Math.round((iv.communicationScore + selfScore) / 2),
+          selfAssessment: selfScore,
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    notify(`${type.toUpperCase()} mock interview logged! +${xpVal} XP earned.`);
+  }
+
+  function handleRestoreStreak(registerNumber) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.dailyStreakBonus || 15;
+    updateCentralStudent(registerNumber, (s) => {
+      const st = s.streak || { current: 0, longest: 0, restoresUsed: 0, maxRestores: 2 };
+      const restored = Math.max(1, st.longest || 3);
+      return {
+        ...s,
+        streak: {
+          ...st,
+          current: restored,
+          broken: false,
+          restoresUsed: (st.restoresUsed || 0) + 1,
+          lastActiveDate: new Date().toISOString().slice(0, 10),
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      };
+    });
+    notify('Streak restored! Consistency Champion progress preserved.');
+  }
+
+  function handleAwardActivityXp(registerNumber) {
+    const xpVal = centralState.gamificationConfig?.xpRules?.dailyStreakBonus || 15;
+    const today = getTodayIso();
+    let alreadyCheckedIn = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const st = s.streak || { current: 0, longest: 0 };
+      if (st.lastActiveDate === today && !st.broken) {
+        alreadyCheckedIn = true;
+        return s;
+      }
+      return applyXpEventToStudent(s, {
+        dedupeKey: `checkin:${today}`,
+        amount: xpVal,
+        title: 'Daily Learning Check-In',
+        category: 'streak',
+        questType: 'streak',
+      });
+    });
+    notify(
+      alreadyCheckedIn
+        ? 'Daily check-in already completed today! Come back tomorrow to extend your streak.'
+        : `Daily learning check-in complete! +${xpVal} XP`
+    );
+  }
+
+  function handleClaimQuest(registerNumber, questId) {
+    const today = getTodayIso();
+    let claimedTitle = '';
+    let claimedXp = 0;
+    let errorMsg = '';
+
+    updateCentralStudent(registerNumber, (s) => {
+      const quests = buildDailyQuests(s, centralState.gamificationConfig?.xpRules);
+      const target = quests.find((q) => q.id === questId);
+      if (!target) {
+        errorMsg = 'Quest not found.';
+        return s;
+      }
+      if (target.isClaimed) {
+        errorMsg = 'Quest reward already claimed today!';
+        return s;
+      }
+      // For Daily Consistency quest, clicking Claim logs check-in if not completed yet
+      if (!target.completed && target.type !== 'streak') {
+        errorMsg = `Complete "${target.title}" first (${target.progress}/${target.target}).`;
+        return s;
+      }
+      claimedTitle = target.title;
+      claimedXp = target.rewardXp;
+      const prevClaimed = s.claimedQuests?.[today] || [];
+      const updated = applyXpEventToStudent(s, {
+        dedupeKey: `quest:${today}:${questId}`,
+        amount: target.rewardXp,
+        title: `Completed Daily Quest: ${target.title}`,
+        category: 'quest',
+        questType: null,
+      });
+      return {
+        ...updated,
+        claimedQuests: {
+          ...(updated.claimedQuests || {}),
+          [today]: [...prevClaimed, questId],
+        },
+      };
+    });
+
+    if (errorMsg) {
+      notify(errorMsg);
+    } else if (claimedTitle) {
+      notify(`Quest "${claimedTitle}" claimed! +${claimedXp} XP`);
+    }
+  }
+
+  function handleClaimStreakMilestone(registerNumber, milestoneId) {
+    const milestone = STREAK_MILESTONES.find((m) => m.id === milestoneId);
+    if (!milestone) return;
+    let claimed = false;
+    updateCentralStudent(registerNumber, (s) => {
+      const longest = Math.max(s.streak?.longest || 0, s.streak?.current || 0);
+      const claimedList = s.claimedMilestones || [];
+      if (longest < milestone.days || claimedList.includes(milestone.id)) {
+        return s;
+      }
+      claimed = true;
+      const next = applyXpEventToStudent(s, {
+        dedupeKey: `milestone:${milestone.id}`,
+        amount: milestone.rewardXp,
+        title: `Streak Milestone: ${milestone.title}`,
+        category: 'streak',
+        questType: null,
+      });
+      return {
+        ...next,
+        claimedMilestones: [...claimedList, milestone.id],
+      };
+    });
+    notify(
+      claimed
+        ? `Milestone "${milestone.title}" claimed! +${milestone.rewardXp} XP`
+        : 'Milestone not yet eligible or already claimed.'
+    );
+  }
+
+  function handleSaveCompany(updatedComp) {
+    updateCentral((prev) => ({
+      ...prev,
+      companies: prev.companies.map((c) => (c.id === updatedComp.id ? updatedComp : c)),
+      customAlerts: [
+        {
+          id: `comp-upd-${updatedComp.id}-${Date.now()}`,
+          type: 'info',
+          title: `${updatedComp.name} Criteria Updated`,
+          message: `Min CGPA: ${updatedComp.eligibility.minCgpa}, Skills: ${(updatedComp.eligibility.requiredSkills || []).join(', ')}`,
+        },
+        ...(prev.customAlerts || []),
+      ],
+    }));
+  }
+
+  function handleAddCompany(newComp) {
+    updateCentral((prev) => ({
+      ...prev,
+      companies: [...prev.companies, newComp],
+      customAlerts: [
+        {
+          id: `comp-add-${newComp.id}`,
+          type: 'info',
+          title: `New Mock Company Added: ${newComp.name}`,
+          message: `Check your eligibility for ${newComp.name} in Eligibility Matcher.`,
+        },
+        ...(prev.customAlerts || []),
+      ],
+    }));
+  }
+
+  function handleMarkAlertRead(alertId) {
+    updateCentral((prev) => ({
+      ...prev,
+      readAlertIds: prev.readAlertIds.includes(alertId)
+        ? prev.readAlertIds
+        : [...prev.readAlertIds, alertId],
+    }));
+  }
+
+  function handleToggleFeatureVisibility(key) {
+    updateCentral((prev) => ({
+      ...prev,
+      gamificationConfig: {
+        ...prev.gamificationConfig,
+        featureVisibility: {
+          ...prev.gamificationConfig.featureVisibility,
+          [key]: !prev.gamificationConfig.featureVisibility[key],
+        },
+      },
+    }));
+    notify(`Toggled visibility for ${key}`);
+  }
+
+  function handleResetDemoData() {
+    const fresh = resetCentralState();
+    setCentralState(fresh);
+    notify('All centralized mock data reset to defaults.');
+  }
+
   function handleSelectNav(navId) {
     const routeMap = {
       Dashboard: () => {
@@ -672,6 +1349,12 @@ export default function App() {
         }
         navigateTo('/techdetective');
       },
+      'Readiness Score': () => navigateTo('/readiness'),
+      'Eligibility Matcher': () => navigateTo('/eligibility'),
+      Gamification: () => navigateTo('/gamification'),
+      Roadmap: () => navigateTo('/roadmap'),
+      'Company Prep': () => navigateTo('/company-prep'),
+      'Practice & Track': () => navigateTo('/practice-tracker'),
     };
     if (routeMap[navId]) {
       routeMap[navId]();
@@ -715,6 +1398,11 @@ export default function App() {
 
   function handleMarkAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    const allIds = combinedNotifications.map((n) => n.id);
+    updateCentral((prev) => ({
+      ...prev,
+      readAlertIds: Array.from(new Set([...(prev.readAlertIds || []), ...allIds])),
+    }));
   }
 
   const isCoursesHubSubRoute =
@@ -972,7 +1660,19 @@ export default function App() {
     ? currentPath.replace('/career-studio/', '')
     : null;
 
-  const activeNav = isTechDetectiveRoute
+  const activeNav = currentPath === '/readiness'
+    ? 'Readiness Score'
+    : currentPath === '/eligibility'
+    ? 'Eligibility Matcher'
+    : currentPath === '/gamification'
+    ? 'Gamification'
+    : currentPath.startsWith('/roadmap')
+    ? 'Roadmap'
+    : currentPath.startsWith('/company-prep')
+    ? 'Company Prep'
+    : currentPath.startsWith('/practice-tracker')
+    ? 'Practice & Track'
+    : isTechDetectiveRoute
     ? 'TechDetective'
     : isCareerStudioRoute
     ? 'Career Studio'
@@ -1008,6 +1708,21 @@ export default function App() {
     : UPCOMING_ACTIVITIES;
 
   function handleLoginSuccess(payload) {
+    const nextRole = payload?.role || 'student';
+    sessionStorage.setItem('neopat_demo_auth', 'true');
+    sessionStorage.setItem('neopat_demo_role', nextRole);
+
+    if (nextRole !== 'student' && payload?.roleAccount) {
+      sessionStorage.setItem('neopat_demo_email', payload.roleAccount.email);
+      setCurrentRole(nextRole);
+      setRoleUser(payload.roleAccount);
+      setIsAuthenticated(true);
+      setActiveTab('Skill');
+      navigateTo('/dashboard');
+      notify(`Signed in as ${payload.roleAccount.name} (${payload.roleAccount.roleLabel})`);
+      return;
+    }
+
     const resolvedStudent =
       payload?.student ||
       resolveStudentByEmail(payload?.email) || {
@@ -1015,8 +1730,9 @@ export default function App() {
         academicYear: 3,
         yearLabel: '3rd Year',
       };
-    sessionStorage.setItem('neopat_demo_auth', 'true');
     sessionStorage.setItem('neopat_demo_email', resolvedStudent.email);
+    setCurrentRole('student');
+    setRoleUser(null);
     setStudentProfile(resolvedStudent);
     setFirstYearProgress(loadFirstYearProgress(resolvedStudent.registerNumber));
     setCodexProgress(loadCodexProgress(resolvedStudent.registerNumber));
@@ -1035,6 +1751,9 @@ export default function App() {
   function handleLogout() {
     sessionStorage.removeItem('neopat_demo_auth');
     sessionStorage.removeItem('neopat_demo_email');
+    sessionStorage.removeItem('neopat_demo_role');
+    setCurrentRole('student');
+    setRoleUser(null);
     setIsAuthenticated(false);
     navigateTo('/login');
   }
@@ -1042,6 +1761,571 @@ export default function App() {
   if (!isAuthenticated || currentPath === '/login') {
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
+
+  // Dedicated Full-Page Company Prep Examination Flow Routes
+  const companyPrepStudentId = activeCentralStudent?.registerNumber || studentProfile?.registerNumber || 'guest';
+
+  function handleCompanyExamCompleted(result) {
+    if (currentRole === 'student' && activeCentralStudent && result) {
+      const comp = centralState.companies.find((c) => c.id === result.companyId);
+      if (comp) {
+        handleCompleteCompanyAssessment(
+          activeCentralStudent.registerNumber,
+          comp,
+          result.correctCount,
+          result.totalQuestions
+        );
+        const catMap = {
+          Aptitude: 'aptitude',
+          'Logical Reasoning': 'logical',
+          'Technical MCQs': 'tech_mcq',
+          Coding: 'coding',
+          'Programming Concepts': 'concepts',
+        };
+        const mappedTopic = catMap[result.category];
+        if (mappedTopic) {
+          const existing = activeCentralStudent.companyPrepProgress?.[comp.id] || [];
+          if (!existing.includes(mappedTopic)) {
+            handleTogglePrepTopic(activeCentralStudent.registerNumber, comp.id, mappedTopic);
+          }
+        }
+      }
+    }
+  }
+
+  function handlePracticeExamCompleted(result) {
+    if (currentRole !== 'student' || !activeCentralStudent || !result) return;
+    const ptTest = getPracticeTestById(result.testId);
+    const portal = ptTest?.portal;
+    const regNo = activeCentralStudent.registerNumber;
+    if (portal === 'aptitude') {
+      handleRecordAptitudeTest(regNo, result.testTitle, result.percentage);
+    } else if (portal === 'technical') {
+      const techId = result.testId === 'pt-tech-dsa' ? 'dsa' : 'fundamentals';
+      handleRecordTechAssessment(regNo, techId, result.percentage);
+    } else if (portal === 'interview') {
+      const mode = result.testId === 'pt-interview-hr' ? 'hr' : 'technical';
+      handleRecordInterviewPractice(regNo, mode, result.percentage);
+    } else if (portal === 'coding') {
+      const xpVal = ptTest?.xpReward || 100;
+      updateCentralStudent(regNo, (s) => ({
+        ...s,
+        codingStats: {
+          ...(s.codingStats || {}),
+          attempted: (s.codingStats?.attempted || 0) + result.totalQuestions,
+          solved: (s.codingStats?.solved || 0) + result.correctCount,
+        },
+        xp: (s.xp || 0) + xpVal,
+        weeklyXp: (s.weeklyXp || 0) + xpVal,
+        monthlyXp: (s.monthlyXp || 0) + xpVal,
+        lastActiveDaysAgo: 0,
+      }));
+      notify(`Timed Coding Test completed: ${result.percentage}% (+${xpVal} XP)`);
+    }
+  }
+
+  function handleRoadmapExamCompleted(result) {
+    if (currentRole !== 'student' || !activeCentralStudent || !result) return;
+    const rmTest = getRoadmapAssessmentById(result.testId);
+    if (!rmTest) return;
+    handleSubmitRoadmapAssessment(activeCentralStudent.registerNumber, rmTest.milestoneId, {
+      milestoneId: rmTest.milestoneId,
+      scorePct: result.percentage,
+      correct: result.correctCount,
+      total: result.totalQuestions,
+      passed: result.passed,
+      xp: rmTest.xpReward || 45,
+      weakTopics: result.weakTopics || [],
+      timestamp: Date.now(),
+    });
+  }
+
+  // Match /roadmap/milestone/:milestoneId/practice/:activityId/:stage (activity-level timed practice)
+  const roadmapPracticeExamMatch = currentPath.match(/^\/roadmap\/milestone\/([^/]+)\/practice\/([^/]+)\/(instructions|system-check|exam|submit|result|review)$/);
+  if (roadmapPracticeExamMatch) {
+    const [, milestoneId, activityId, stage] = roadmapPracticeExamMatch;
+    const test = getRoadmapPracticeExam(milestoneId, activityId);
+    const roadmapBadge = { initials: 'RM', color: '#2563eb' };
+    const baseActivityPath = `/roadmap/milestone/${milestoneId}/practice/${activityId}`;
+
+    const handleActivityExamCompleted = (result) => {
+      if (currentRole !== 'student' || !activeCentralStudent || !result) return;
+      const roadmapState = getAdvancedRoadmapState(activeCentralStudent);
+      const ms = roadmapState?.milestones?.find((m) => m.id === milestoneId);
+      const act = ms?.practiceItems?.find((p) => p.id === activityId);
+      if (act) {
+        handleCompletePracticeItem(
+          activeCentralStudent.registerNumber,
+          milestoneId,
+          act,
+          { correct: result.correctCount, total: result.totalQuestions, timeSec: result.timeTakenSeconds },
+          { examScore: result.percentage }
+        );
+      }
+    };
+
+    if (stage === 'instructions') {
+      return (
+        <TestInstructions
+          test={test}
+          company={roadmapBadge}
+          onBack={() => navigateTo(baseActivityPath)}
+          onProceed={() => navigateTo(`${baseActivityPath}/system-check`)}
+        />
+      );
+    }
+
+    if (stage === 'system-check') {
+      return (
+        <SystemCheck
+          test={test}
+          company={roadmapBadge}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo(`${baseActivityPath}/instructions`)}
+          onStartExam={() => navigateTo(`${baseActivityPath}/exam`)}
+        />
+      );
+    }
+
+    if (stage === 'exam') {
+      return (
+        <>
+          <CompanyExamPage
+            test={test}
+            studentId={companyPrepStudentId}
+            onTestCompleted={handleActivityExamCompleted}
+            onRequestSubmitPage={() => navigateTo(`${baseActivityPath}/submit`)}
+            onRedirectToResult={() => navigateTo(`${baseActivityPath}/result`)}
+            onBackToPrep={() => navigateTo(baseActivityPath)}
+            onNotify={notify}
+          />
+          {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+        </>
+      );
+    }
+
+    if (stage === 'submit') {
+      return (
+        <SubmitConfirmationPage
+          test={test}
+          studentId={companyPrepStudentId}
+          onContinueTest={() => navigateTo(`${baseActivityPath}/exam`)}
+          onTestCompleted={handleActivityExamCompleted}
+          onRedirectToResult={() => navigateTo(`${baseActivityPath}/result`)}
+          onBackToPrep={() => navigateTo(baseActivityPath)}
+        />
+      );
+    }
+
+    if (stage === 'result') {
+      const result = test ? getTestResult(companyPrepStudentId, test.id) : null;
+      return (
+        <TestResult
+          test={test}
+          result={result}
+          backLabel="Continue Roadmap"
+          onBackToPrep={() => navigateTo(`/roadmap/milestone/${milestoneId}/practice`)}
+          onRetakeTest={() => {
+            if (test) clearExamSessionForRetake(companyPrepStudentId, test.id);
+            navigateTo(`${baseActivityPath}/instructions`);
+          }}
+          onViewQuestionReview={() => navigateTo(`${baseActivityPath}/review`)}
+        />
+      );
+    }
+
+    if (stage === 'review') {
+      const result = test ? getTestResult(companyPrepStudentId, test.id) : null;
+      return (
+        <QuestionReviewPage
+          result={result}
+          onBackToResult={() => navigateTo(`${baseActivityPath}/result`)}
+          onBackToPrep={() => navigateTo(`/roadmap/milestone/${milestoneId}/practice`)}
+        />
+      );
+    }
+  }
+
+  // Match /roadmap/:milestoneId... -> /roadmap/assessment/:assessmentId/:stage
+  const roadmapExamMatch = currentPath.match(/^\/roadmap\/assessment\/([^/]+)\/(instructions|system-check|exam|submit|result|review)$/);
+  if (roadmapExamMatch) {
+    const [, assessmentId, stage] = roadmapExamMatch;
+    const test = getRoadmapAssessmentById(assessmentId);
+    const roadmapBadge = { initials: 'RM', color: '#2563eb' };
+    const backToAssess = test ? `/roadmap/milestone/${test.milestoneId}/assess` : '/roadmap';
+
+    if (stage === 'instructions') {
+      return (
+        <TestInstructions
+          test={test}
+          company={roadmapBadge}
+          onBack={() => navigateTo(backToAssess)}
+          onProceed={() => navigateTo(`/roadmap/assessment/${assessmentId}/system-check`)}
+        />
+      );
+    }
+
+    if (stage === 'system-check') {
+      return (
+        <SystemCheck
+          test={test}
+          company={roadmapBadge}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo(`/roadmap/assessment/${assessmentId}/instructions`)}
+          onStartExam={() => navigateTo(`/roadmap/assessment/${assessmentId}/exam`)}
+        />
+      );
+    }
+
+    if (stage === 'exam') {
+      return (
+        <>
+          <CompanyExamPage
+            test={test}
+            studentId={companyPrepStudentId}
+            onTestCompleted={handleRoadmapExamCompleted}
+            onRequestSubmitPage={(id) => navigateTo(`/roadmap/assessment/${id}/submit`)}
+            onRedirectToResult={(id) => navigateTo(`/roadmap/assessment/${id}/result`)}
+            onBackToPrep={() => navigateTo(backToAssess)}
+            onNotify={notify}
+          />
+          {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+        </>
+      );
+    }
+
+    if (stage === 'submit') {
+      return (
+        <SubmitConfirmationPage
+          test={test}
+          studentId={companyPrepStudentId}
+          onContinueTest={() => navigateTo(`/roadmap/assessment/${assessmentId}/exam`)}
+          onTestCompleted={handleRoadmapExamCompleted}
+          onRedirectToResult={(id) => navigateTo(`/roadmap/assessment/${id}/result`)}
+          onBackToPrep={() => navigateTo(backToAssess)}
+        />
+      );
+    }
+
+    if (stage === 'result') {
+      const result = getTestResult(companyPrepStudentId, test?.id || assessmentId);
+      return (
+        <TestResult
+          test={test}
+          result={result}
+          backLabel="Continue to Analyse"
+          onBackToPrep={() => navigateTo(test ? `/roadmap/milestone/${test.milestoneId}/analyse` : '/roadmap')}
+          onRetakeTest={() => {
+            clearExamSessionForRetake(companyPrepStudentId, test?.id || assessmentId);
+            navigateTo(`/roadmap/assessment/${assessmentId}/instructions`);
+          }}
+          onViewQuestionReview={() => navigateTo(`/roadmap/assessment/${assessmentId}/review`)}
+        />
+      );
+    }
+
+    if (stage === 'review') {
+      const result = getTestResult(companyPrepStudentId, test?.id || assessmentId);
+      return (
+        <QuestionReviewPage
+          result={result}
+          onBackToResult={() => navigateTo(`/roadmap/assessment/${assessmentId}/result`)}
+          onBackToPrep={() => navigateTo(backToAssess)}
+        />
+      );
+    }
+  }
+
+  // Match /practice-tracker/test/:testId/:stage (shared centralized exam engine)
+  const practiceExamMatch = currentPath.match(/^\/practice-tracker\/test\/([^/]+)\/(instructions|system-check|exam|submit|result|review)$/);
+  if (practiceExamMatch) {
+    const [, testId, stage] = practiceExamMatch;
+    const test = getPracticeTestById(testId);
+    const practiceBadge = { initials: 'PT', color: '#2563eb' };
+
+    if (stage === 'instructions') {
+      return (
+        <TestInstructions
+          test={test}
+          company={practiceBadge}
+          onBack={() => navigateTo('/practice-tracker')}
+          onProceed={() => navigateTo(`/practice-tracker/test/${testId}/system-check`)}
+        />
+      );
+    }
+
+    if (stage === 'system-check') {
+      return (
+        <SystemCheck
+          test={test}
+          company={practiceBadge}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo(`/practice-tracker/test/${testId}/instructions`)}
+          onStartExam={() => navigateTo(`/practice-tracker/test/${testId}/exam`)}
+        />
+      );
+    }
+
+    if (stage === 'exam') {
+      return (
+        <>
+          <CompanyExamPage
+            test={test}
+            studentId={companyPrepStudentId}
+            onTestCompleted={handlePracticeExamCompleted}
+            onRequestSubmitPage={(id) => navigateTo(`/practice-tracker/test/${id}/submit`)}
+            onRedirectToResult={(id) => navigateTo(`/practice-tracker/test/${id}/result`)}
+            onBackToPrep={() => navigateTo('/practice-tracker')}
+            onNotify={notify}
+          />
+          {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+        </>
+      );
+    }
+
+    if (stage === 'submit') {
+      return (
+        <SubmitConfirmationPage
+          test={test}
+          studentId={companyPrepStudentId}
+          onContinueTest={() => navigateTo(`/practice-tracker/test/${testId}/exam`)}
+          onTestCompleted={handlePracticeExamCompleted}
+          onRedirectToResult={(id) => navigateTo(`/practice-tracker/test/${id}/result`)}
+          onBackToPrep={() => navigateTo('/practice-tracker')}
+        />
+      );
+    }
+
+    if (stage === 'result') {
+      const result = getTestResult(companyPrepStudentId, testId);
+      return (
+        <TestResult
+          test={test}
+          result={result}
+          onBackToPrep={() => navigateTo('/practice-tracker')}
+          onRetakeTest={() => {
+            clearExamSessionForRetake(companyPrepStudentId, testId);
+            navigateTo(`/practice-tracker/test/${testId}/instructions`);
+          }}
+          onViewQuestionReview={() => navigateTo(`/practice-tracker/test/${testId}/review`)}
+        />
+      );
+    }
+
+    if (stage === 'review') {
+      const result = getTestResult(companyPrepStudentId, testId);
+      return (
+        <QuestionReviewPage
+          result={result}
+          onBackToResult={() => navigateTo(`/practice-tracker/test/${testId}/result`)}
+          onBackToPrep={() => navigateTo('/practice-tracker')}
+        />
+      );
+    }
+  }
+
+  // Match /practice-tracker/coding/:problemId (dedicated full-page coding preview)
+  const practiceCodingMatch = currentPath.match(/^\/practice-tracker\/coding\/([^/]+)$/);
+  if (practiceCodingMatch && centralState.gamificationConfig?.featureVisibility?.practiceTracker !== false) {
+    const problemId = decodeURIComponent(practiceCodingMatch[1]);
+    return (
+      <>
+        <CodingPracticePage
+          problemId={problemId}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo('/practice-tracker')}
+          onStartTimedTest={(testId) =>
+            navigateTo(`/practice-tracker/test/${testId || 'pt-coding-1'}/instructions`)
+          }
+          onSubmitSolution={(prob, lang) =>
+            activeCentralStudent &&
+            handleRecordCodingSolve(activeCentralStudent.registerNumber, prob, lang)
+          }
+          onNotify={notify}
+        />
+        {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+      </>
+    );
+  }
+
+  // Match /company-prep/:companyId/practice/:topicId (and optional /:stage)
+  const practiceTopicMatch = currentPath.match(/^\/company-prep\/([^/]+)\/practice\/([^/]+)(?:\/(instructions|system-check|submit|result|review))?$/);
+  if (practiceTopicMatch) {
+    const [, companyId, topicId, stage] = practiceTopicMatch;
+    const test = getCompanyPracticeTest(companyId, topicId);
+    const comp = centralState.companies.find((c) => c.id === companyId);
+    const basePracticePath = `/company-prep/${companyId}/practice/${topicId}`;
+
+    if (stage === 'instructions') {
+      return (
+        <TestInstructions
+          test={test}
+          company={comp}
+          onBack={() => navigateTo('/company-prep')}
+          onProceed={() => navigateTo(`${basePracticePath}/system-check`)}
+        />
+      );
+    }
+
+    if (stage === 'system-check') {
+      return (
+        <SystemCheck
+          test={test}
+          company={comp}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo(`${basePracticePath}/instructions`)}
+          onStartExam={() => navigateTo(basePracticePath)}
+        />
+      );
+    }
+
+    if (stage === 'submit') {
+      return (
+        <SubmitConfirmationPage
+          test={test}
+          studentId={companyPrepStudentId}
+          onContinueTest={() => navigateTo(basePracticePath)}
+          onTestCompleted={handleCompanyExamCompleted}
+          onRedirectToResult={() => navigateTo(`${basePracticePath}/result`)}
+          onBackToPrep={() => navigateTo('/company-prep')}
+        />
+      );
+    }
+
+    if (stage === 'result') {
+      const result = test ? getTestResult(companyPrepStudentId, test.id) : null;
+      return (
+        <TestResult
+          test={test}
+          result={result}
+          onBackToPrep={() => navigateTo('/company-prep')}
+          onRetakeTest={() => {
+            if (test) clearExamSessionForRetake(companyPrepStudentId, test.id);
+            navigateTo(`${basePracticePath}/instructions`);
+          }}
+          onViewQuestionReview={() => navigateTo(`${basePracticePath}/review`)}
+        />
+      );
+    }
+
+    if (stage === 'review') {
+      const result = test ? getTestResult(companyPrepStudentId, test.id) : null;
+      return (
+        <QuestionReviewPage
+          result={result}
+          onBackToResult={() => navigateTo(`${basePracticePath}/result`)}
+          onBackToPrep={() => navigateTo('/company-prep')}
+        />
+      );
+    }
+
+    // Default: Dedicated Full-Page 3-Column Practice Test Interface
+    return (
+      <>
+        <CompanyPracticeTestPage
+          test={test}
+          company={comp}
+          studentId={companyPrepStudentId}
+          onTestCompleted={handleCompanyExamCompleted}
+          onRequestSubmitPage={() => navigateTo(`${basePracticePath}/submit`)}
+          onRedirectToResult={() => navigateTo(`${basePracticePath}/result`)}
+          onBackToPrep={() => navigateTo('/company-prep')}
+          onNotify={notify}
+        />
+        {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+      </>
+    );
+  }
+
+  // Match /company-prep/test/:testId/:stage
+  const examRouteMatch = currentPath.match(/^\/company-prep\/test\/([^/]+)\/(instructions|system-check|exam|submit|result|review)$/);
+  if (examRouteMatch) {
+    const [, testId, stage] = examRouteMatch;
+    const test = getTestById(testId);
+    const comp = centralState.companies.find((c) => c.id === test?.companyId);
+
+    if (stage === 'instructions') {
+      return (
+        <TestInstructions
+          test={test}
+          company={comp}
+          onBack={() => navigateTo('/company-prep/tests')}
+          onProceed={() => navigateTo(`/company-prep/test/${testId}/system-check`)}
+        />
+      );
+    }
+
+    if (stage === 'system-check') {
+      return (
+        <SystemCheck
+          test={test}
+          company={comp}
+          studentId={companyPrepStudentId}
+          onBack={() => navigateTo(`/company-prep/test/${testId}/instructions`)}
+          onStartExam={() => navigateTo(`/company-prep/test/${testId}/exam`)}
+        />
+      );
+    }
+
+    if (stage === 'exam') {
+      return (
+        <>
+          <CompanyExamPage
+            test={test}
+            studentId={companyPrepStudentId}
+            onTestCompleted={handleCompanyExamCompleted}
+            onRequestSubmitPage={(id) => navigateTo(`/company-prep/test/${id}/submit`)}
+            onRedirectToResult={(id) => navigateTo(`/company-prep/test/${id}/result`)}
+            onBackToPrep={() => navigateTo('/company-prep')}
+            onNotify={notify}
+          />
+          {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+        </>
+      );
+    }
+
+    if (stage === 'submit') {
+      return (
+        <SubmitConfirmationPage
+          test={test}
+          studentId={companyPrepStudentId}
+          onContinueTest={() => navigateTo(`/company-prep/test/${testId}/exam`)}
+          onTestCompleted={handleCompanyExamCompleted}
+          onRedirectToResult={(id) => navigateTo(`/company-prep/test/${id}/result`)}
+          onBackToPrep={() => navigateTo('/company-prep')}
+        />
+      );
+    }
+
+    if (stage === 'result') {
+      const result = getTestResult(companyPrepStudentId, testId);
+      return (
+        <TestResult
+          test={test}
+          result={result}
+          onBackToPrep={() => navigateTo('/company-prep')}
+          onRetakeTest={() => {
+            clearExamSessionForRetake(companyPrepStudentId, testId);
+            navigateTo(`/company-prep/test/${testId}/instructions`);
+          }}
+          onViewQuestionReview={() => navigateTo(`/company-prep/test/${testId}/review`)}
+        />
+      );
+    }
+
+    if (stage === 'review') {
+      const result = getTestResult(companyPrepStudentId, testId);
+      return (
+        <QuestionReviewPage
+          result={result}
+          onBackToResult={() => navigateTo(`/company-prep/test/${testId}/result`)}
+          onBackToPrep={() => navigateTo('/company-prep')}
+        />
+      );
+    }
+  }
+
+  const headerActor = currentRole !== 'student' && roleUser ? roleUser : studentProfile;
 
   return (
     <div className="app-shell">
@@ -1051,25 +2335,241 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         academicYear={studentProfile.academicYear || 3}
+        userRole={currentRole}
+        featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
       />
 
       <div className="app-main">
         <Header
-          student={studentProfile}
+          student={headerActor}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          notifications={notifications}
+          notifications={combinedNotifications}
           onMarkAllRead={handleMarkAllRead}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onOpenProfileModal={() => navigateTo('/profile')}
-          onOpenCertificates={() => navigateTo('/profile')}
+          onOpenProfileModal={() => {
+            if (currentRole === 'student') navigateTo('/profile');
+            else notify(`${headerActor.name} — ${headerActor.roleLabel}`);
+          }}
+          onOpenCertificates={() => {
+            if (currentRole === 'student') navigateTo('/profile');
+            else navigateTo('/gamification');
+          }}
           certificatesCount={STUDENT_CERTIFICATES.length}
           onLogout={handleLogout}
           onNotify={notify}
         />
 
         <main className="dashboard-content">
-          {Number(studentProfile.academicYear) === 4 && isTechDetectiveRoute ? (
+          {currentPath === '/readiness' && centralState.gamificationConfig?.featureVisibility?.readinessScore !== false ? (
+            <PlacementReadinessPage
+              role={currentRole}
+              currentStudent={activeCentralStudent}
+              allStudents={centralState.students}
+              assignedStudentIds={roleUser?.assignedStudentIds || []}
+              onUpdateStudent={updateCentralStudent}
+              onNavigate={navigateTo}
+              onNotify={notify}
+            />
+          ) : currentPath === '/eligibility' && centralState.gamificationConfig?.featureVisibility?.eligibilityMatcher !== false ? (
+            <EligibilityMatcherPage
+              role={currentRole}
+              currentStudent={activeCentralStudent}
+              allStudents={centralState.students}
+              assignedStudentIds={roleUser?.assignedStudentIds || []}
+              companies={centralState.companies}
+              customAlerts={centralState.customAlerts}
+              readAlertIds={centralState.readAlertIds}
+              onMarkAlertRead={handleMarkAlertRead}
+              onSaveCompany={handleSaveCompany}
+              onAddCompany={handleAddCompany}
+              onNavigate={navigateTo}
+              onNotify={notify}
+            />
+          ) : currentPath === '/gamification' && centralState.gamificationConfig?.featureVisibility?.gamification !== false ? (
+            <GamificationPage
+              role={currentRole}
+              currentStudent={activeCentralStudent}
+              allStudents={centralState.students}
+              assignedStudentIds={roleUser?.assignedStudentIds || []}
+              gamificationConfig={centralState.gamificationConfig}
+              onUpdateGamificationConfig={(updater) =>
+                updateCentral((prev) => ({
+                  ...prev,
+                  gamificationConfig: updater(prev.gamificationConfig),
+                }))
+              }
+              onRestoreStreak={handleRestoreStreak}
+              onAwardActivityXp={handleAwardActivityXp}
+              onClaimQuest={handleClaimQuest}
+              onClaimMilestone={handleClaimStreakMilestone}
+              onNavigate={navigateTo}
+              onNotify={notify}
+            />
+          ) : currentPath.startsWith('/roadmap') && centralState.gamificationConfig?.featureVisibility?.personalizedRoadmap !== false ? (
+            (() => {
+              const roadmapState = activeCentralStudent
+                ? getAdvancedRoadmapState(activeCentralStudent, centralState.gamificationConfig?.roadmapPassingScore ?? null)
+                : null;
+
+              if (currentPath === '/roadmap/analytics') {
+                return (
+                  <RoadmapAnalyticsPage
+                    roadmap={roadmapState}
+                    student={activeCentralStudent}
+                    onNavigate={navigateTo}
+                  />
+                );
+              }
+
+              const msMatch = currentPath.match(/^\/roadmap\/milestone\/([^/]+)(?:\/(learn|practice|assess|analyse))?(?:\/([^/]+))?$/);
+              if (msMatch && roadmapState) {
+                const [, milestoneId, section, subId] = msMatch;
+                const milestone = roadmapState.milestones.find((m) => m.id === milestoneId);
+
+                if (section === 'learn') {
+                  return (
+                    <RoadmapLearnPage
+                      roadmap={roadmapState}
+                      milestone={milestone}
+                      onCompleteLearnItem={(item) =>
+                        activeCentralStudent && handleCompleteLearnItem(activeCentralStudent.registerNumber, item)
+                      }
+                      onNavigate={navigateTo}
+                    />
+                  );
+                }
+                if (section === 'practice' && subId) {
+                  return (
+                    <RoadmapPracticeActivityPage
+                      roadmap={roadmapState}
+                      milestone={milestone}
+                      activityId={subId}
+                      onCompletePracticeItem={(mId, pItem, stats, ev) =>
+                        activeCentralStudent &&
+                        handleCompletePracticeItem(activeCentralStudent.registerNumber, mId, pItem, stats, ev)
+                      }
+                      onNavigate={navigateTo}
+                    />
+                  );
+                }
+                if (section === 'practice') {
+                  return (
+                    <RoadmapPracticeListPage
+                      roadmap={roadmapState}
+                      milestone={milestone}
+                      onNavigate={navigateTo}
+                    />
+                  );
+                }
+                if (section === 'assess') {
+                  return (
+                    <RoadmapAssessPage
+                      roadmap={roadmapState}
+                      milestone={milestone}
+                      studentId={companyPrepStudentId}
+                      onNavigate={navigateTo}
+                    />
+                  );
+                }
+                if (section === 'analyse') {
+                  return (
+                    <RoadmapAnalysePage
+                      roadmap={roadmapState}
+                      milestone={milestone}
+                      studentId={companyPrepStudentId}
+                      onConfirmAnalysis={(mId, mObj) =>
+                        activeCentralStudent && handleConfirmRoadmapAnalysis(activeCentralStudent.registerNumber, mId, mObj)
+                      }
+                      onNavigate={navigateTo}
+                    />
+                  );
+                }
+                return (
+                  <RoadmapMilestonePage
+                    roadmap={roadmapState}
+                    milestone={milestone}
+                    onNavigate={navigateTo}
+                  />
+                );
+              }
+
+              return (
+                <PersonalizedRoadmapPage
+                  role={currentRole}
+                  currentStudent={activeCentralStudent}
+                  allStudents={centralState.students}
+                  assignedStudentIds={roleUser?.assignedStudentIds || []}
+                  passingThresholdOverride={centralState.gamificationConfig?.roadmapPassingScore ?? null}
+                  onUpdatePassingThreshold={handleUpdatePassingThreshold}
+                  onNavigate={navigateTo}
+                  onNotify={notify}
+                />
+              );
+            })()
+          ) : currentPath === '/company-prep' && centralState.gamificationConfig?.featureVisibility?.companyPrepHub !== false ? (
+            <CompanyPrepHubPage
+              role={currentRole}
+              currentStudent={activeCentralStudent}
+              companies={centralState.companies}
+              onTogglePrepTopic={handleTogglePrepTopic}
+              onCompleteAssessment={handleCompleteCompanyAssessment}
+              onSaveCompany={handleSaveCompany}
+              onStartTestFlow={(testId) => navigateTo(`/company-prep/test/${testId}/instructions`)}
+              onViewTestResult={(testId) => navigateTo(`/company-prep/test/${testId}/result`)}
+              onStartPracticeTopic={(companyId, topicId) =>
+                navigateTo(`/company-prep/${companyId}/practice/${topicId}/instructions`)
+              }
+              onViewPracticeResult={(companyId, topicId) =>
+                navigateTo(`/company-prep/${companyId}/practice/${topicId}/result`)
+              }
+              onOpenAllTestsPage={() => navigateTo('/company-prep/tests')}
+              onNotify={notify}
+            />
+          ) : currentPath === '/company-prep/tests' && centralState.gamificationConfig?.featureVisibility?.companyPrepHub !== false ? (
+            <AvailableTestsPage
+              companies={centralState.companies}
+              studentId={companyPrepStudentId}
+              onBackToDashboard={() => navigateTo('/company-prep')}
+              onStartTestFlow={(testId) => navigateTo(`/company-prep/test/${testId}/instructions`)}
+              onViewTestResult={(testId) => navigateTo(`/company-prep/test/${testId}/result`)}
+            />
+          ) : currentPath === '/practice-tracker' && centralState.gamificationConfig?.featureVisibility?.practiceTracker !== false ? (
+            <PracticeTrackerPage
+              role={currentRole}
+              currentStudent={activeCentralStudent}
+              allStudents={centralState.students}
+              assignedStudentIds={roleUser?.assignedStudentIds || []}
+              onOpenCodingProblem={(probId) => navigateTo(`/practice-tracker/coding/${probId}`)}
+              onStartTestFlow={(testId) => navigateTo(`/practice-tracker/test/${testId}/instructions`)}
+              onViewTestResult={(testId) => navigateTo(`/practice-tracker/test/${testId}/result`)}
+              onRecordCodingSolve={handleRecordCodingSolve}
+              onRecordAptitudeTest={handleRecordAptitudeTest}
+              onRecordTechAssessment={handleRecordTechAssessment}
+              onRecordInterviewPractice={handleRecordInterviewPractice}
+              onNotify={notify}
+            />
+          ) : ['/readiness', '/eligibility', '/gamification', '/roadmap', '/company-prep', '/practice-tracker'].includes(currentPath) || currentPath.startsWith('/practice-tracker/coding/') ? (
+            <div className="np-card" style={{ padding: 24 }}>
+              <h2 style={{ fontSize: 18, marginBottom: 6 }}>Module Disabled by Administrator</h2>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+                This feature has been temporarily hidden in Admin Feature Visibility settings.
+              </p>
+              <button type="button" className="np-btn-primary" onClick={() => navigateTo('/dashboard')}>
+                Return to Dashboard
+              </button>
+            </div>
+          ) : currentRole !== 'student' ? (
+            <RolePortalOverview
+              roleUser={roleUser}
+              allStudents={centralState.students}
+              companies={centralState.companies}
+              gamificationConfig={centralState.gamificationConfig}
+              onToggleFeatureVisibility={handleToggleFeatureVisibility}
+              onResetDemoData={handleResetDemoData}
+              onNavigate={navigateTo}
+            />
+          ) : Number(studentProfile.academicYear) === 4 && isTechDetectiveRoute ? (
             <TechDetectivePage
               student={studentProfile}
               tdState={techDetectiveState}
@@ -1340,6 +2840,7 @@ export default function App() {
           ) : isDrivesRoute && portalConfig.showDrives ? (
             <DrivesTab
               drives={drivesCatalog}
+              student={studentProfile}
               searchQuery={searchQuery}
               onViewDetails={(drive) => navigateTo(`/drives/${drive.id}`)}
             />
@@ -1489,6 +2990,13 @@ export default function App() {
 
                   {activeTab === 'Skill' && (
                     <>
+                      <StudentPlacementWidget
+                        student={activeCentralStudent}
+                        companies={centralState.companies}
+                        featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
+                        onNavigate={navigateTo}
+                      />
+
                       {portalConfig.isFirstYear && (
                         <FirstYearHighlights
                           student={studentProfile}
@@ -1553,6 +3061,7 @@ export default function App() {
                   {portalConfig.showDrives && activeTab === 'Drives' && (
                     <DrivesTab
                       drives={drivesCatalog}
+                      student={studentProfile}
                       searchQuery={searchQuery}
                       onViewDetails={(drive) => navigateTo(`/drives/${drive.id}`)}
                     />

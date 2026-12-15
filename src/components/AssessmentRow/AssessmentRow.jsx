@@ -144,7 +144,7 @@ export default function AssessmentRow({ neoPat, neoColab, solvedQuestions }) {
                     <span className="difficulty-count">
                       {diff.solved}/{diff.total}
                     </span>
-                  </div>
+                  </div>     
                   <div className="difficulty-track">
                     <div
                       className="difficulty-fill"
@@ -155,7 +155,7 @@ export default function AssessmentRow({ neoPat, neoColab, solvedQuestions }) {
                     <div className="difficulty-tooltip">
                       {pct}% completed • {diff.accuracy} accuracy
                     </div>
-                  )}
+                  )}     
                 </div>
               );
             })}

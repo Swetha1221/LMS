@@ -77,9 +77,83 @@
 
 .pf-overview-main {
   display: grid;
-  grid-template-columns: auto 1fr 250px;
+  grid-template-columns: auto 1fr auto;
   gap: 22px;
   align-items: center;
+}
+
+.pf-overview-right {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.pf-cgpa-card {
+  min-width: 196px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #faf8ff 0%, #f1edff 100%);
+  border: 1px solid #ddd6fe;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.pf-cgpa-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+  color: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pf-cgpa-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pf-cgpa-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #334155;
+}
+
+.pf-cgpa-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.1;
+}
+
+.pf-cgpa-score {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pf-cgpa-scale {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pf-cgpa-empty {
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
 }
 
 .pf-avatar-wrap {
@@ -200,12 +274,15 @@
 }
 
 .pf-completion-box {
+  width: 245px;
+  flex-shrink: 0;
   padding: 14px;
   border-radius: 10px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 10px;
 }
 
@@ -923,6 +1000,22 @@
   line-height: 1.45;
 }
 
+@media (max-width: 1120px) {
+  .pf-overview-main {
+    grid-template-columns: auto 1fr;
+  }
+
+  .pf-overview-right {
+    grid-column: 1 / -1;
+  }
+
+  .pf-cgpa-card,
+  .pf-completion-box {
+    flex: 1;
+    width: auto;
+  }
+}
+
 @media (max-width: 960px) {
   .pf-overview-main {
     grid-template-columns: 1fr;
@@ -935,6 +1028,15 @@
 }
 
 @media (max-width: 600px) {
+  .pf-overview-right {
+    flex-direction: column;
+  }
+
+  .pf-cgpa-card,
+  .pf-completion-box {
+    width: 100%;
+  }
+
   .pf-modal-grid {
     grid-template-columns: 1fr;
   }
