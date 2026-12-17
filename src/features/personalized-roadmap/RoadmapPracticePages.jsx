@@ -18,7 +18,9 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { runJavaScriptCode } from '../../utils/codeRunner';
+import craffixLogo from '../../assets/craffixweb-logo.png';
 import RoadmapSharedHeader from './RoadmapSharedHeader';
+import '../practice-tracker/CodingPracticePage.css';
 
 function getActivityDifficulty(milestone, pItem) {
   if (pItem.difficulty) return pItem.difficulty;
@@ -144,17 +146,28 @@ export function RoadmapPracticeListPage({
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className={`pf-badge-pill ${done ? 'pf-pill-green' : 'pf-pill-gray'}`}>
                       {done ? 'Completed' : 'Pending'}
                     </span>
-                    <button
-                      type="button"
-                      className="np-btn-primary"
-                      onClick={() => onNavigate?.(`${base}/practice/${pItem.id}`)}
-                    >
-                      <Play size={14} /> {done ? 'Practice Again' : 'Start Practice'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="np-btn-outline"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() => onNavigate?.(`${base}/practice/${pItem.id}/instructions`)}
+                      >
+                        <Clock size={13} /> Start Timed Assessment
+                      </button>
+                      <button
+                        type="button"
+                        className="np-btn-primary"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={() => onNavigate?.(`${base}/practice/${pItem.id}`)}
+                      >
+                        <Play size={13} /> {done ? 'Practice Again' : 'Start Practice'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -280,23 +293,23 @@ export function RoadmapPracticeActivityPage({
   }
 
   return (
-    <div className="pf-page" style={{ gap: 14 }}>
-      {/* Top Bar */}
-      <div className="np-card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-            <button
-              type="button"
-              onClick={() => onNavigate?.(`${base}/practice`)}
-              style={{ background: 'transparent', border: 'none', color: 'var(--primary-blue)', fontWeight: 600, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
-              <ArrowLeft size={13} /> Milestone {milestone.number} Practice
-            </button>
-            <ChevronRight size={12} />
-            <span>{activity.title}</span>
+    <div className="cp-shell">
+      {/* Dedicated Full-Page Top Bar */}
+      <header className="cp-header">
+        <div className="cp-header-left">
+          <button
+            type="button"
+            className="cp-back-btn"
+            onClick={() => onNavigate?.(`${base}/practice`)}
+          >
+            <ArrowLeft size={14} /> Milestone {milestone.number} Practice
+          </button>
+          <span className="cp-brand-divider" />
+          <div className="cp-brand-logo">
+            <img src={craffixLogo} alt="NeoPAT" />
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0, fontSize: 18, fontFamily: 'var(--font-display)' }}>{activity.title}</h1>
+          <div className="cp-title-block">
+            <h1>{activity.title}</h1>
             <span
               className={`pf-badge-pill ${
                 diff === 'Easy' ? 'pf-pill-green' : diff === 'Medium' ? 'pf-pill-amber' : 'pf-pill-red'
@@ -311,63 +324,81 @@ export function RoadmapPracticeActivityPage({
           </div>
         </div>
 
-        <button
-          type="button"
-          className="np-btn-primary"
-          onClick={() => onNavigate?.(`${base}/practice/${activity.id}/instructions`)}
-        >
-          <Clock size={14} /> Start Timed Assessment
-        </button>
-      </div>
+        <div className="cp-header-right">
+          <span className="cp-mode-pill">Untimed Practice</span>
+          <button
+            type="button"
+            className="cp-start-timed-btn"
+            onClick={() => onNavigate?.(`${base}/practice/${activity.id}/instructions`)}
+          >
+            <Clock size={14} /> Start Timed Assessment
+          </button>
+        </div>
+      </header>
 
       {isCoding ? (
-        /* Full-Page Coding Practice IDE + Practice Settings */
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(290px, 1fr) minmax(360px, 1.3fr)', gap: 16, alignItems: 'start' }}>
-          {/* Left: Problem / Solution / Hints + Practice Settings */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="np-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="pf-tabs" style={{ margin: 0 }}>
-                <button type="button" className={`pf-tab-btn ${leftTab === 'problem' ? 'active' : ''}`} onClick={() => setLeftTab('problem')}>
+        /* Full-Viewport Split-Screen Coding Workspace */
+        <div className="cp-workspace">
+          {/* Left Pane: Independent Scrolling Problem / Solution / Hints / Discussion */}
+          <section className="cp-pane" aria-label="Problem Details">
+            <div className="cp-pane-tabs">
+              <div className="cp-tab-group">
+                <button type="button" className={`cp-tab ${leftTab === 'problem' ? 'active' : ''}`} onClick={() => setLeftTab('problem')}>
                   <FileText size={13} /> Problem
                 </button>
-                <button type="button" className={`pf-tab-btn ${leftTab === 'solution' ? 'active' : ''}`} onClick={() => setLeftTab('solution')}>
+                <button type="button" className={`cp-tab ${leftTab === 'solution' ? 'active' : ''}`} onClick={() => setLeftTab('solution')}>
                   <BookOpen size={13} /> Solution
                 </button>
-                <button type="button" className={`pf-tab-btn ${leftTab === 'hints' ? 'active' : ''}`} onClick={() => setLeftTab('hints')}>
+                <button type="button" className={`cp-tab ${leftTab === 'hints' ? 'active' : ''}`} onClick={() => setLeftTab('hints')}>
                   <Lightbulb size={13} /> Hints
                 </button>
-                <button type="button" className={`pf-tab-btn ${leftTab === 'discussion' ? 'active' : ''}`} onClick={() => setLeftTab('discussion')}>
+                <button type="button" className={`cp-tab ${leftTab === 'discussion' ? 'active' : ''}`} onClick={() => setLeftTab('discussion')}>
                   <MessageSquare size={13} /> Discussion ({notes.length})
                 </button>
               </div>
+            </div>
 
+            <div className="cp-pane-scroll">
               {leftTab === 'problem' && (
-                <div style={{ fontSize: 13.5, lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div>{activity.prompt}</div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="cp-description">{activity.prompt}</div>
                   <div>
-                    <strong style={{ fontSize: 13 }}>Sample Test Cases:</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                    <div className="cp-section-title">Sample Test Cases</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {(activity.testCases || []).map((tc, i) => (
-                        <div key={i} style={{ background: 'var(--bg-subtle)', padding: '8px 12px', borderRadius: 8, fontSize: 12.5 }}>
+                        <div key={i} className="cp-example-card">
                           <div><strong>Case {i + 1}:</strong> <code>{tc.label || JSON.stringify(tc.input)}</code></div>
                           <div><strong>Expected:</strong> <code>{String(tc.expected)}</code></div>
                         </div>
                       ))}
                     </div>
                   </div>
+                  <div style={{ marginTop: 8, padding: 12, borderRadius: 10, background: 'var(--bg-subtle)', border: '1px solid var(--border-light)', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <strong>Timed Assessment Info</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Duration</span>
+                      <strong>12 Minutes</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Proctoring</span>
+                      <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                        <Lock size={12} style={{ verticalAlign: 'middle' }} /> Monitored (3 Warnings)
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
               {leftTab === 'solution' && (
-                <pre style={{ margin: 0, background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 8, fontSize: 12.5, overflowX: 'auto' }}>
+                <pre style={{ margin: 0, background: '#0f172a', color: '#e2e8f0', padding: 14, borderRadius: 10, fontSize: 12.5, overflowX: 'auto' }}>
                   {activity.starterCode}
                 </pre>
               )}
 
               {leftTab === 'hints' && (
-                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                <div className="cp-hint-card">
                   Break the problem down into input parsing, core logic for <strong>{activity.topic}</strong>, and return the expected value from <code>solve(...)</code>.
-                </p>
+                </div>
               )}
 
               {leftTab === 'discussion' && (
@@ -400,96 +431,76 @@ export function RoadmapPracticeActivityPage({
                 </div>
               )}
             </div>
+          </section>
 
-            <div className="np-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-              <strong>Practice Settings</strong>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Type</span>
-                <strong>Coding ({activity.topic})</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Timed Assessment</span>
-                <strong>{milestone.assessment?.durationMinutes || 15} Minutes</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Test Mode</span>
-                <span style={{ color: '#b91c1c', fontWeight: 600 }}>
-                  <Lock size={12} style={{ verticalAlign: 'middle' }} /> Monitored (Restricted)
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>XP Reward</span>
-                <strong style={{ color: '#b45309' }}>+{activity.xp || 25} XP</strong>
-              </div>
-            </div>
-          </div>
+          {/* Right Pane: Code Editor & Test Cases / Custom Input */}
+          <section className="cp-right-pane" aria-label="Code Editor and Test Cases">
+            <div className="cp-pane cp-editor-pane">
+              <div className="cp-editor-toolbar">
+                <div className="cp-lang-group">
+                  <label htmlFor="rm-ide-lang">Language:</label>
+                  <select
+                    id="rm-ide-lang"
+                    className="cp-lang-select"
+                    value={lang}
+                    onChange={(e) => setLang(e.target.value)}
+                  >
+                    <option value="javascript">JavaScript</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                    <option value="c">C</option>
+                  </select>
+                </div>
 
-          {/* Right: Code Editor & Test Cases */}
-          <div className="np-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <select
-                className="pf-select"
-                value={lang}
-                onChange={(e) => setLang(e.target.value)}
-                style={{ width: 'auto', minWidth: 130 }}
-              >
-                <option value="javascript">JavaScript</option>
-                <option value="python">Python</option>
-                <option value="java">Java</option>
-                <option value="cpp">C++</option>
-                <option value="c">C</option>
-              </select>
+                <div className="cp-editor-actions">
+                  <button
+                    type="button"
+                    className="cp-btn-dark-outline"
+                    onClick={() => {
+                      setCode(activity.starterCode || '');
+                      setCaseResults(null);
+                    }}
+                  >
+                    <RotateCcw size={13} /> Reset
+                  </button>
+                  <button type="button" className="cp-btn-run" onClick={handleRunCode}>
+                    <Play size={13} /> Run Code
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-btn-submit"
+                    onClick={handleSubmitCoding}
+                  >
+                    <Award size={13} /> Submit Solution
+                  </button>
+                </div>
+              </div>
 
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="np-btn-outline"
-                  onClick={() => {
-                    setCode(activity.starterCode || '');
-                    setCaseResults(null);
-                  }}
-                >
-                  <RotateCcw size={13} /> Reset
-                </button>
-                <button type="button" className="np-btn-primary" onClick={handleRunCode}>
-                  <Play size={13} /> Run Code
-                </button>
-                <button
-                  type="button"
-                  className="np-btn-primary"
-                  style={{ background: '#16a34a' }}
-                  onClick={handleSubmitCoding}
-                >
-                  <Award size={13} /> Submit Solution
-                </button>
+              <div className="cp-editor-body">
+                <textarea
+                  aria-label="Code Editor"
+                  className="cp-code-textarea"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  spellCheck={false}
+                />
               </div>
             </div>
 
-            <textarea
-              rows={13}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              spellCheck={false}
-              style={{
-                width: '100%',
-                borderRadius: 10,
-                border: '1px solid #334155',
-                background: '#0f172a',
-                color: '#f8fafc',
-                fontFamily: "'JetBrains Mono', Consolas, monospace",
-                fontSize: 13,
-                padding: 14,
-              }}
-            />
+            <div className="cp-pane cp-console-pane">
+              <div className="cp-pane-tabs">
+                <div className="cp-tab-group">
+                  <button type="button" className={`cp-tab ${bottomTab === 'cases' ? 'active' : ''}`} onClick={() => setBottomTab('cases')}>
+                    Test Cases
+                  </button>
+                  <button type="button" className={`cp-tab ${bottomTab === 'custom' ? 'active' : ''}`} onClick={() => setBottomTab('custom')}>
+                    Custom Input
+                  </button>
+                </div>
+              </div>
 
-            <div className="pf-tabs" style={{ margin: 0 }}>
-              <button type="button" className={`pf-tab-btn ${bottomTab === 'cases' ? 'active' : ''}`} onClick={() => setBottomTab('cases')}>
-                Test Cases
-              </button>
-              <button type="button" className={`pf-tab-btn ${bottomTab === 'custom' ? 'active' : ''}`} onClick={() => setBottomTab('custom')}>
-                Custom Input
-              </button>
-            </div>
+              <div className="cp-pane-scroll" style={{ padding: '12px 14px' }}>
 
             {bottomTab === 'cases' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -518,11 +529,15 @@ export function RoadmapPracticeActivityPage({
                 {customOut && <pre style={{ margin: 0, background: '#0f172a', color: '#e2e8f0', padding: 10, borderRadius: 8 }}>{customOut}</pre>}
               </div>
             )}
-          </div>
+              </div>
+            </div>
+          </section>
         </div>
       ) : (
         /* Theory / Interactive MCQ Practice Workspace */
-        <form onSubmit={handleSubmitQuiz} className="np-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="cp-result-scroll">
+          <div className="cp-result-container">
+            <form onSubmit={handleSubmitQuiz} className="np-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>Interactive Concept Practice</h2>
           {(activity.questions || []).map((q, idx) => {
             const selected = answers[q.id];
@@ -588,6 +603,8 @@ export function RoadmapPracticeActivityPage({
             </button>
           </div>
         </form>
+          </div>
+        </div>
       )}
     </div>
   );

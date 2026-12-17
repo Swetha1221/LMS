@@ -51,7 +51,8 @@
   --contrib-4: #15803d;
 
   /* Layout Dimensions */
-  --sidebar-width: 60px;
+  --sidebar-width: 64px;
+  --sidebar-collapsed-width: 64px;
   --header-height: 60px;
   --radius-sm: 6px;
   --radius-md: 10px;

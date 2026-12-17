@@ -10,75 +10,119 @@ import {
   Users,
   Calendar,
   ArrowRight,
+  UserPlus,
+  User,
+  ShieldCheck,
+  GraduationCap,
 } from 'lucide-react';
-import { AUTHORIZED_STUDENTS, resolveStudentByEmail } from '../../data/studentProfiles';
+import { api, setAuthToken } from '../../services/api';
 import craffixLogo from '../../assets/craffixweb-logo.png';
 import './LoginPage.css';
 
-export const DEMO_EMAIL = 'firstyear@srit.edu';
-export const DEMO_PASSWORD = 'Demo@123';
-
 const YEAR_QUICK_ACCOUNTS = [
-  { email: 'firstyear@srit.edu', label: '1st Year' },
-  { email: 'secondyear@srit.edu', label: '2nd Year' },
-  { email: 'demo.student@srit.edu', label: '3rd Year' },
-  { email: 'fourthyear@srit.edu', label: '4th Year' },
+  { email: 'firstyear@srit.edu', label: '1st Year', pass: 'Demo@123' },
+  { email: 'secondyear@srit.edu', label: '2nd Year', pass: 'Demo@123' },
+  { email: 'demo.student@srit.edu', label: '3rd Year', pass: 'Demo@123' },
+  { email: 'fourthyear@srit.edu', label: '4th Year', pass: 'Demo@123' },
+];
+
+const ROLE_QUICK_ACCOUNTS = [
+  { email: 'faculty@srit.edu', label: 'Faculty', pass: 'Faculty@123' },
+  { email: 'admin@srit.edu', label: 'Admin', pass: 'Admin@123' },
+  { email: 'arjun.zoho@alumni.srit.edu', label: 'Alumni', pass: 'Alumni@123' },
 ];
 
 export default function LoginPage({ onLoginSuccess }) {
-  const [activeTab, setActiveTab] = useState('demo');
+  const [activeTab, setActiveTab] = useState('demo'); // 'signin' | 'register' | 'demo'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedYearEmail, setSelectedYearEmail] = useState('secondyear@srit.edu');
-  const [isAutoLoggingIn, setIsAutoLoggingIn] = useState(false);
+
+  // Registration fields
+  const [regName, setRegName] = useState('');
+  const [regRole, setRegRole] = useState('student');
+  const [regYear, setRegYear] = useState('3');
+  const [regDept, setRegDept] = useState('Computer Science & Engineering (CSE)');
+  const [regNumber, setRegNumber] = useState('');
+  const [regCompany, setRegCompany] = useState('');
+  const [regJobTitle, setRegJobTitle] = useState('');
+  const [regGradYear, setRegGradYear] = useState('2024');
+
+  const [selectedDemoEmail, setSelectedDemoEmail] = useState('demo.student@srit.edu');
+  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
-  const autoLoginTimerRef = useRef(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      if (autoLoginTimerRef.current) clearTimeout(autoLoginTimerRef.current);
+      mountedRef.current = false;
     };
   }, []);
 
-  function authenticateAndSignIn(emailInput, passwordInput) {
+  async function performLogin(emailInput, passwordInput) {
     const trimmedEmail = (emailInput || '').trim().toLowerCase();
     if (!trimmedEmail || !passwordInput) {
-      setErrorMessage('Please select an academic year to continue.');
-      return false;
+      setErrorMessage('Please enter both email and password.');
+      return;
     }
 
-    const authorizedStudent = resolveStudentByEmail(trimmedEmail);
-    if (authorizedStudent && passwordInput === authorizedStudent.password) {
-      onLoginSuccess({
-        email: authorizedStudent.email,
-        student: authorizedStudent,
-        role: 'student',
-        mode: 'demo',
-      });
-      return true;
+    setErrorMessage('');
+    setIsLoading(true);
+    try {
+      const result = await api.login(trimmedEmail, passwordInput);
+      setAuthToken(result.token);
+      if (mountedRef.current) {
+        onLoginSuccess(result);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setErrorMessage(err.message || 'Authentication failed. Please check your credentials.');
+        setInfoMessage('');
+      }
+    } finally {
+      if (mountedRef.current) setIsLoading(false);
     }
-
-    setErrorMessage('Demo authentication failed for the selected account.');
-    return false;
   }
 
   function handleManualSubmit(e) {
-    // Manual Sign In is disabled in demo mode; do not trigger authentication
     e.preventDefault();
+    performLogin(email, password);
   }
 
-  function handleForgotPassword() {
+  async function handleRegisterSubmit(e) {
+    e.preventDefault();
+    if (!regName.trim() || !email.trim() || password.length < 6) {
+      setErrorMessage('Full name, valid email, and password (min 6 chars) are required.');
+      return;
+    }
     setErrorMessage('');
-    setInfoMessage('Manual sign in is currently unavailable. Please use Auto Demo.');
-  }
-
-  function handleSelectYear(yearEmail) {
-    if (isAutoLoggingIn) return;
-    setSelectedYearEmail(yearEmail);
-    setErrorMessage('');
-    setInfoMessage('');
+    setIsLoading(true);
+    try {
+      const result = await api.register({
+        name: regName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        role: regRole,
+        academicYear: Number(regYear),
+        department: regDept,
+        registerNumber: regNumber.trim() || undefined,
+        company: regRole === 'alumni' ? regCompany.trim() : undefined,
+        jobTitle: regRole === 'alumni' ? regJobTitle.trim() : undefined,
+        graduationYear: regRole === 'alumni' ? Number(regGradYear) : undefined,
+      });
+      setAuthToken(result.token);
+      if (mountedRef.current) {
+        onLoginSuccess(result);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setErrorMessage(err.message || 'Registration failed.');
+      }
+    } finally {
+      if (mountedRef.current) setIsLoading(false);
+    }
   }
 
   function handleSwitchTab(tab) {
@@ -88,31 +132,14 @@ export default function LoginPage({ onLoginSuccess }) {
   }
 
   function handleEnterPortal() {
-    if (!selectedYearEmail) {
-      setErrorMessage('Please select an academic year first.');
-      setInfoMessage('');
-      return;
-    }
-
-    const account = AUTHORIZED_STUDENTS[selectedYearEmail];
+    const allAccounts = [...YEAR_QUICK_ACCOUNTS, ...ROLE_QUICK_ACCOUNTS];
+    const account = allAccounts.find((a) => a.email === selectedDemoEmail);
     if (!account) {
-      setErrorMessage('Demo account for the selected academic year is unavailable.');
-      setInfoMessage('');
+      setErrorMessage('Please select an account to continue.');
       return;
     }
-
-    setErrorMessage('');
-    setInfoMessage(`Authenticating ${account.yearLabel} student portal...`);
-    setIsAutoLoggingIn(true);
-
-    if (autoLoginTimerRef.current) clearTimeout(autoLoginTimerRef.current);
-    autoLoginTimerRef.current = setTimeout(() => {
-      setIsAutoLoggingIn(false);
-      const ok = authenticateAndSignIn(account.email, account.password);
-      if (!ok) {
-        setErrorMessage(`Auto demo login failed for ${account.yearLabel}. Please try again.`);
-      }
-    }, 350);
+    setInfoMessage(`Signing in as ${account.label} (${account.email})...`);
+    performLogin(account.email, account.pass);
   }
 
   return (
@@ -127,11 +154,11 @@ export default function LoginPage({ onLoginSuccess }) {
             </div>
 
             <h1 className="login-brand-title">
-              <span className="login-brand-title-primary">Craffix</span>
-              <span className="login-brand-title-accent">LMS</span>
+              <span className="login-brand-title-primary">Neo</span>
+              <span className="login-brand-title-accent">PAT</span>
             </h1>
 
-            <p className="login-brand-subtitle">Learning Management System</p>
+            <p className="login-brand-subtitle">Student Learning &amp; Placement Ecosystem</p>
 
             <div className="login-brand-divider" aria-hidden="true" />
 
@@ -145,12 +172,18 @@ export default function LoginPage({ onLoginSuccess }) {
         <div className="login-right-panel">
           <div className="login-form-container">
             <div className="login-heading-group">
-              <h2 className="login-heading">Welcome Back</h2>
-              <p className="login-subtitle">Sign in to access CraffixLMS</p>
+              <h2 className="login-heading">
+                {activeTab === 'register' ? 'Create Account' : 'Welcome Back'}
+              </h2>
+              <p className="login-subtitle">
+                {activeTab === 'register'
+                  ? 'Join NeoPAT as a Student or Alumni Mentor'
+                  : 'Sign in to access NeoPAT'}
+              </p>
             </div>
 
             {/* Segmented Mode Tabs */}
-            <div className="login-tabs" role="tablist" aria-label="Authentication Mode">
+            <div className="login-tabs login-tabs-three" role="tablist" aria-label="Authentication Mode">
               <button
                 type="button"
                 role="tab"
@@ -158,8 +191,18 @@ export default function LoginPage({ onLoginSuccess }) {
                 className={`login-tab-btn ${activeTab === 'signin' ? 'active' : ''}`}
                 onClick={() => handleSwitchTab('signin')}
               >
-                <LogIn size={16} strokeWidth={1.9} />
+                <LogIn size={15} strokeWidth={1.9} />
                 <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'register'}
+                className={`login-tab-btn ${activeTab === 'register' ? 'active' : ''}`}
+                onClick={() => handleSwitchTab('register')}
+              >
+                <UserPlus size={15} strokeWidth={1.9} />
+                <span>Register</span>
               </button>
               <button
                 type="button"
@@ -168,8 +211,8 @@ export default function LoginPage({ onLoginSuccess }) {
                 className={`login-tab-btn ${activeTab === 'demo' ? 'active' : ''}`}
                 onClick={() => handleSwitchTab('demo')}
               >
-                <Users size={16} strokeWidth={1.9} />
-                <span>Auto Demo</span>
+                <Users size={15} strokeWidth={1.9} />
+                <span>Quick Demo</span>
               </button>
             </div>
 
@@ -186,24 +229,27 @@ export default function LoginPage({ onLoginSuccess }) {
             )}
 
             {activeTab === 'demo' ? (
-              <div className="login-demo-panel" role="tabpanel" aria-label="Auto Demo Login">
+              <div className="login-demo-panel" role="tabpanel" aria-label="Quick Demo Login">
                 <div className="login-year-section">
-                  <span className="login-year-heading">Select Academic Year</span>
+                  <span className="login-year-heading">Student Portals (Academic Year)</span>
                   <div className="login-year-grid" role="radiogroup" aria-label="Academic Year">
                     {YEAR_QUICK_ACCOUNTS.map((acc) => {
-                      const isSelected = selectedYearEmail === acc.email;
+                      const isSelected = selectedDemoEmail === acc.email;
                       return (
                         <button
                           key={acc.email}
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
-                          disabled={isAutoLoggingIn}
+                          disabled={isLoading}
                           className={`login-year-card ${isSelected ? 'selected' : ''}`}
-                          onClick={() => handleSelectYear(acc.email)}
+                          onClick={() => {
+                            setSelectedDemoEmail(acc.email);
+                            setErrorMessage('');
+                          }}
                         >
                           <Calendar
-                            size={20}
+                            size={19}
                             strokeWidth={1.75}
                             className="login-year-icon"
                             aria-hidden="true"
@@ -215,25 +261,249 @@ export default function LoginPage({ onLoginSuccess }) {
                   </div>
                 </div>
 
+                <div className="login-year-section">
+                  <span className="login-year-heading">Faculty, Admin &amp; Alumni Portals</span>
+                  <div className="login-role-grid" role="radiogroup" aria-label="Portal Role">
+                    {ROLE_QUICK_ACCOUNTS.map((acc) => {
+                      const isSelected = selectedDemoEmail === acc.email;
+                      const Icon =
+                        acc.label === 'Admin'
+                          ? ShieldCheck
+                          : acc.label === 'Alumni'
+                          ? GraduationCap
+                          : Users;
+                      return (
+                        <button
+                          key={acc.email}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          disabled={isLoading}
+                          className={`login-year-card login-role-card ${isSelected ? 'selected' : ''}`}
+                          onClick={() => {
+                            setSelectedDemoEmail(acc.email);
+                            setErrorMessage('');
+                          }}
+                        >
+                          <Icon size={18} strokeWidth={1.8} className="login-year-icon" />
+                          <span className="login-year-label">{acc.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   className="login-portal-btn"
-                  disabled={isAutoLoggingIn}
+                  disabled={isLoading}
                   onClick={handleEnterPortal}
                 >
-                  {isAutoLoggingIn ? (
+                  {isLoading ? (
                     <>
                       <Loader2 size={17} className="login-spin" />
                       <span>Signing in...</span>
                     </>
                   ) : (
                     <>
-                      <span>Enter Student Portal</span>
+                      <span>Enter Portal</span>
                       <ArrowRight size={17} strokeWidth={2} />
                     </>
                   )}
                 </button>
               </div>
+            ) : activeTab === 'register' ? (
+              <form className="login-form" onSubmit={handleRegisterSubmit} noValidate>
+                <div className="login-field-row">
+                  <div className="login-field-group">
+                    <label htmlFor="reg-name" className="login-field-label">
+                      Full Name
+                    </label>
+                    <div className="login-input-wrap">
+                      <span className="login-input-icon" aria-hidden="true">
+                        <User size={15} />
+                      </span>
+                      <input
+                        id="reg-name"
+                        type="text"
+                        className="login-input"
+                        value={regName}
+                        onChange={(e) => setRegName(e.target.value)}
+                        placeholder="Your full name"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="login-field-group">
+                    <label htmlFor="reg-role" className="login-field-label">
+                      Account Type
+                    </label>
+                    <select
+                      id="reg-role"
+                      className="login-select"
+                      value={regRole}
+                      onChange={(e) => setRegRole(e.target.value)}
+                    >
+                      <option value="student">Student</option>
+                      <option value="alumni">Alumni Mentor</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="login-field-group">
+                  <label htmlFor="reg-email" className="login-field-label">
+                    Email
+                  </label>
+                  <div className="login-input-wrap">
+                    <span className="login-input-icon" aria-hidden="true">
+                      <Mail size={15} />
+                    </span>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      className="login-input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@srit.edu"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {regRole === 'student' ? (
+                  <div className="login-field-row">
+                    <div className="login-field-group">
+                      <label htmlFor="reg-year" className="login-field-label">
+                        Academic Year
+                      </label>
+                      <select
+                        id="reg-year"
+                        className="login-select"
+                        value={regYear}
+                        onChange={(e) => setRegYear(e.target.value)}
+                      >
+                        <option value="1">1st Year</option>
+                        <option value="2">2nd Year</option>
+                        <option value="3">3rd Year</option>
+                        <option value="4">4th Year</option>
+                      </select>
+                    </div>
+                    <div className="login-field-group">
+                      <label htmlFor="reg-num" className="login-field-label">
+                        Register Number
+                      </label>
+                      <div className="login-input-wrap">
+                        <input
+                          id="reg-num"
+                          type="text"
+                          className="login-input"
+                          value={regNumber}
+                          onChange={(e) => setRegNumber(e.target.value)}
+                          placeholder="e.g. 23110412"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="login-field-row">
+                    <div className="login-field-group">
+                      <label htmlFor="reg-comp" className="login-field-label">
+                        Current Company
+                      </label>
+                      <div className="login-input-wrap">
+                        <input
+                          id="reg-comp"
+                          type="text"
+                          className="login-input"
+                          value={regCompany}
+                          onChange={(e) => setRegCompany(e.target.value)}
+                          placeholder="e.g. Zoho"
+                        />
+                      </div>
+                    </div>
+                    <div className="login-field-group">
+                      <label htmlFor="reg-grad" className="login-field-label">
+                        Graduation Year
+                      </label>
+                      <div className="login-input-wrap">
+                        <input
+                          id="reg-grad"
+                          type="number"
+                          className="login-input"
+                          value={regGradYear}
+                          onChange={(e) => setRegGradYear(e.target.value)}
+                          placeholder="2024"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {regRole === 'alumni' && (
+                  <div className="login-field-group">
+                    <label htmlFor="reg-job" className="login-field-label">
+                      Job Title
+                    </label>
+                    <div className="login-input-wrap">
+                      <input
+                        id="reg-job"
+                        type="text"
+                        className="login-input"
+                        value={regJobTitle}
+                        onChange={(e) => setRegJobTitle(e.target.value)}
+                        placeholder="e.g. Software Engineer"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="login-field-group">
+                  <label htmlFor="reg-dept" className="login-field-label">
+                    Department
+                  </label>
+                  <select
+                    id="reg-dept"
+                    className="login-select"
+                    value={regDept}
+                    onChange={(e) => setRegDept(e.target.value)}
+                  >
+                    <option value="Computer Science & Engineering (CSE)">
+                      Computer Science &amp; Engineering (CSE)
+                    </option>
+                    <option value="Information Technology (IT)">Information Technology (IT)</option>
+                    <option value="Electronics & Communication (ECE)">
+                      Electronics &amp; Communication (ECE)
+                    </option>
+                    <option value="Electrical & Electronics (EEE)">
+                      Electrical &amp; Electronics (EEE)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="login-field-group">
+                  <label htmlFor="reg-pass" className="login-field-label">
+                    Password
+                  </label>
+                  <div className="login-input-wrap">
+                    <span className="login-input-icon" aria-hidden="true">
+                      <Lock size={15} />
+                    </span>
+                    <input
+                      id="reg-pass"
+                      type={showPassword ? 'text' : 'password'}
+                      className="login-input"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button type="submit" className="login-submit-btn" disabled={isLoading}>
+                  {isLoading ? 'Creating Account...' : 'Create NeoPAT Account'}
+                </button>
+              </form>
             ) : (
               <form
                 className="login-form"
@@ -256,7 +526,7 @@ export default function LoginPage({ onLoginSuccess }) {
                       className="login-input"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter your email"
+                      placeholder="e.g. demo.student@srit.edu"
                       autoComplete="email"
                     />
                   </div>
@@ -307,27 +577,14 @@ export default function LoginPage({ onLoginSuccess }) {
                     <span>Show Password</span>
                   </label>
 
-                  <button
-                    type="button"
-                    className="login-forgot-link"
-                    onClick={handleForgotPassword}
-                  >
-                    Forgot Password?
-                  </button>
+                  <span className="login-demo-hint-inline">
+                    Demo: Demo@123 / Faculty@123 / Admin@123
+                  </span>
                 </div>
 
-                <button
-                  type="submit"
-                  className="login-submit-btn login-submit-disabled"
-                  disabled
-                  aria-disabled="true"
-                  title="Manual sign in is currently unavailable in demo mode"
-                >
-                  Login
+                <button type="submit" className="login-submit-btn" disabled={isLoading}>
+                  {isLoading ? 'Signing In...' : 'Sign In'}
                 </button>
-                <span className="login-manual-unavailable">
-                  Manual sign in is currently unavailable — use Auto Demo.
-                </span>
               </form>
             )}
           </div>

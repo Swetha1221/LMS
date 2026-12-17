@@ -81,6 +81,10 @@ export function getRoadmapPracticeExam(milestoneId, activityId) {
     }));
 
     const jsStarter = activity.starterCode || 'function solve(input) {\n  return input;\n}';
+    const examples = (activity.testCases || []).slice(0, 2).map((tc) => ({
+      input: tc.label || JSON.stringify(tc.input),
+      output: String(tc.expected),
+    }));
     const questions = [
       {
         id: `${activity.id}-q1`,
@@ -90,6 +94,7 @@ export function getRoadmapPracticeExam(milestoneId, activityId) {
         difficulty,
         marks: activity.xp || 25,
         question: `${activity.title}\n\n${activity.prompt}`,
+        examples,
         constraints: 'Write a clean, efficient solution in your selected language.',
         sampleTestCases,
         supportedLanguages: ['javascript', 'python', 'java', 'cpp', 'c'],
@@ -110,8 +115,9 @@ export function getRoadmapPracticeExam(milestoneId, activityId) {
       milestoneId: milestone.id,
       activityId: activity.id,
       milestoneNumber: milestone.number,
+      milestoneTitle: milestone.title,
       companyId: 'roadmap',
-      companyName: `Milestone ${milestone.number}`,
+      companyName: `Milestone ${milestone.number} (${milestone.title})`,
       title: `Practice Assessment – ${activity.title}`,
       category: activity.topic || 'Coding',
       testType: 'Monitored Practice',

@@ -137,11 +137,54 @@ import CodingPracticePage from './features/practice-tracker/CodingPracticePage';
 import { getPracticeTestById } from './data/practiceTestsData';
 import RolePortalOverview from './features/portals/RolePortalOverview';
 import StudentPlacementWidget from './features/portals/StudentPlacementWidget';
+import { api, getAuthToken, clearAuthToken } from './services/api';
+// Raj's integrated modules
+import InterviewBookingPage from './components/Interviews/InterviewBookingPage';
+import AlumniConnectPage from './components/Alumni/AlumniConnectPage';
+import SkillGapAnalyzerPage from './components/SkillGap/SkillGapAnalyzerPage';
+import NotificationsDigestPage from './components/Notifications/NotificationsDigestPage';
+import RolePortalPage from './components/RoleHub/RolePortalPage';
+// Tharun's integrated modules
+import ProjectShowcase from './features/ProjectShowcase/ProjectShowcase';
+import CertificateVault from './features/CertificateVault/CertificateVault';
+import ResumeATS from './features/ResumeATS/ResumeATS';
+import GDPractice from './features/GDPractice/GDPractice';
+import OfferComparison from './features/OfferComparison/OfferComparison';
+import RejectionInsights from './features/RejectionInsights/RejectionInsights';
+// Sriganth's integrated modules
+import InternshipLogbookPage from './features/placemate-suite/InternshipLogbookPage';
+import DoubtForumPage from './features/placemate-suite/DoubtForumPage';
+import AlumniReferralsPage from './features/placemate-suite/AlumniReferralsPage';
+import LiveDriveTrackerPage from './features/placemate-suite/LiveDriveTrackerPage';
+import CompanyCrmPage from './features/placemate-suite/CompanyCrmPage';
+import RejectionFeedbackPage from './features/placemate-suite/RejectionFeedbackPage';
+import PlacementChatbotPage from './features/placemate-suite/PlacementChatbotPage';
+import ReportsExportsPage from './features/placemate-suite/ReportsExportsPage';
+import AdminGovernancePage from './features/placemate-suite/AdminGovernancePage';
+import FeaturePreviewShell from './components/Shared/FeaturePreviewShell';
 import './App.css';
 
 function normalizePath(pathname) {
   if (!pathname || pathname === '/') return '/dashboard';
   return pathname;
+}
+
+const ROUTE_ROLES = {
+  '/placement-tools/projects': ['student'],
+  '/placement-tools/certificate-vault': ['student'],
+  '/placement-tools/resume-ats': ['student'],
+  '/placement-tools/gd-practice': ['student'],
+  '/placement-tools/offer-comparison': ['student'],
+  '/placement-tools/rejection-insights': ['student'],
+  '/role-hub': ['faculty', 'mentor', 'tutor', 'hod', 'coordinator', 'hr', 'admin'],
+  '/companies': ['student', 'faculty', 'mentor', 'tutor', 'hod', 'coordinator', 'hr', 'admin'],
+  '/reports': ['faculty', 'mentor', 'hod', 'coordinator', 'hr', 'admin'],
+  '/governance': ['admin'],
+};
+
+function isRouteAllowed(path, role) {
+  const allowedRoles = ROUTE_ROLES[path];
+  return !allowedRoles || allowedRoles.includes(role);
 }
 
 export default function App() {
@@ -210,11 +253,88 @@ export default function App() {
     loadTechDetectiveState(studentProfile.registerNumber)
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [authUser, setAuthUser] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('neopat_sidebar_collapsed') === 'true'
+  );
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [notifications, setNotifications] = useState(NOTIFICATIONS);
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef(null);
+  const previewReturnPathRef = useRef('/dashboard');
+
+  function syncProfileData(data) {
+    if (!data) return;
+    if (data.user) {
+      setAuthUser(data.user);
+    }
+    if (data.student) {
+      setStudentProfile((prev) => ({
+        ...prev,
+        ...data.student,
+      }));
+    }
+    if (data.portfolio) {
+      setPortfolio((prev) => ({
+        ...prev,
+        ...data.portfolio,
+      }));
+      if (data.student?.registerNumber) {
+        saveStudentPortfolio(data.student.registerNumber, data.portfolio);
+      }
+    }
+  }
+
+  async function refreshNotifications() {
+    if (!getAuthToken()) return;
+    try {
+      const res = await api.getNotifications();
+      if (res?.items) setNotifications(res.items);
+    } catch {
+      // keep existing notifications on transient error
+    }
+  }
+
+  async function refreshDrives() {
+    if (!getAuthToken()) return;
+    try {
+      const res = await api.getDrives();
+      if (Array.isArray(res) && res.length > 0) {
+        setDrivesCatalog(res);
+      }
+    } catch {
+      // fallback to seeded catalog
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restoreSession() {
+      const token = getAuthToken();
+      if (!token) return;
+      try {
+        const me = await api.getMe();
+        if (cancelled || !me?.user) return;
+        const nextRole = me.user.role || 'student';
+        setCurrentRole(nextRole);
+        if (nextRole !== 'student') {
+          setRoleUser({ ...me.user, roleLabel: me.user.yearLabel || nextRole, assignedStudentIds: [] });
+        } else {
+          setRoleUser(null);
+          syncProfileData(me);
+        }
+        setIsAuthenticated(true);
+        await Promise.all([refreshNotifications(), refreshDrives()]);
+      } catch {
+        // token expired or invalid
+      }
+    }
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     function handlePopState() {
@@ -462,7 +582,20 @@ export default function App() {
     notify(`Deadline notification sent for ${course.title}.`);
   }
 
-  function handleApplyInternship(internship) {
+  async function handleApplyInternship(internship) {
+    if (getAuthToken()) {
+      try {
+        await api.applyToInternship({
+          internshipId: internship.id,
+          company: internship.company,
+          role: internship.role,
+        });
+        await refreshNotifications();
+      } catch (err) {
+        notify(err.message || 'Unable to apply for internship.');
+        return;
+      }
+    }
     const today = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -764,9 +897,13 @@ export default function App() {
   const activeCentralStudent = useMemo(
     () =>
       centralState.students.find(
-        (s) => s.registerNumber === studentProfile.registerNumber
+        (s) =>
+          s.registerNumber === studentProfile.registerNumber ||
+          (s.email &&
+            s.email.toLowerCase() === String(studentProfile.email || '').toLowerCase()) ||
+          Number(s.academicYear) === Number(studentProfile.academicYear)
       ) || centralState.students[0],
-    [centralState.students, studentProfile.registerNumber]
+    [centralState.students, studentProfile.registerNumber, studentProfile.email, studentProfile.academicYear]
   );
 
   const combinedNotifications = useMemo(() => {
@@ -1297,7 +1434,24 @@ export default function App() {
     notify('All centralized mock data reset to defaults.');
   }
 
+  function handleClosePreview() {
+    const target = previewReturnPathRef.current;
+    const safeTarget =
+      target === '/dashboard' || target === '/dashboard/courses' ? target : '/dashboard';
+    if (safeTarget === '/dashboard/courses') {
+      setActiveTab('Course');
+    } else {
+      setActiveTab('Skill');
+    }
+    navigateTo(safeTarget);
+  }
+
   function handleSelectNav(navId) {
+    if (navId === 'Dashboard') {
+      previewReturnPathRef.current = '/dashboard';
+    } else if (currentPath === '/dashboard' || currentPath === '/dashboard/courses') {
+      previewReturnPathRef.current = currentPath;
+    }
     const routeMap = {
       Dashboard: () => {
         setActiveTab('Skill');
@@ -1353,8 +1507,37 @@ export default function App() {
       'Eligibility Matcher': () => navigateTo('/eligibility'),
       Gamification: () => navigateTo('/gamification'),
       Roadmap: () => navigateTo('/roadmap'),
+      'Preparation Progress': () => navigateTo('/roadmap/analytics'),
+      'Topic Completion': () => navigateTo('/certificates'),
+      'Test Performance': () => navigateTo('/company-prep/tests'),
+      'Recommended Next Skills': () => navigateTo('/profile'),
+      'Roadmap Analytics': () => navigateTo('/roadmap/analytics'),
       'Company Prep': () => navigateTo('/company-prep'),
+      'Company Mock Tests': () => navigateTo('/company-prep/tests'),
       'Practice & Track': () => navigateTo('/practice-tracker'),
+      // Tharun's Placement Tools
+      'Project Showcase': () => navigateTo('/placement-tools/projects'),
+      'Certificate Vault': () => navigateTo('/placement-tools/certificate-vault'),
+      'Resume & ATS Checker': () => navigateTo('/placement-tools/resume-ats'),
+      'GD & Communication Practice': () => navigateTo('/placement-tools/gd-practice'),
+      'Offer Comparison': () => navigateTo('/placement-tools/offer-comparison'),
+      'Rejection Insights': () => navigateTo('/placement-tools/rejection-insights'),
+      // Raj's Modules
+      'Interview Booking': () => navigateTo('/interviews'),
+      'Alumni Connect': () => navigateTo('/alumni'),
+      'Skill Gap Analyzer': () => navigateTo('/skill-gap'),
+      'Notifications & Digest': () => navigateTo('/notifications'),
+      'Role Hub': () => navigateTo('/role-hub'),
+      // Sriganth's Modules
+      'Internship Logbook': () => navigateTo('/logbook'),
+      'Doubt Forum': () => navigateTo('/forum'),
+      'Alumni Referrals': () => navigateTo('/referrals'),
+      'Live Drive Tracker': () => navigateTo('/live-drives'),
+      'Company CRM': () => navigateTo('/companies'),
+      'Rejection Feedback': () => navigateTo('/rejection-feedback'),
+      'AI Assistant': () => navigateTo('/chatbot'),
+      'Reports & Exports': () => navigateTo('/reports'),
+      'Policy Governance': () => navigateTo('/governance'),
     };
     if (routeMap[navId]) {
       routeMap[navId]();
@@ -1396,13 +1579,20 @@ export default function App() {
     navigateTo(`/courses/${courseId}`);
   }
 
-  function handleMarkAllRead() {
+  async function handleMarkAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     const allIds = combinedNotifications.map((n) => n.id);
     updateCentral((prev) => ({
       ...prev,
       readAlertIds: Array.from(new Set([...(prev.readAlertIds || []), ...allIds])),
     }));
+    if (getAuthToken()) {
+      try {
+        await api.markAllNotificationsRead();
+      } catch {
+        // ignore transient error
+      }
+    }
   }
 
   const isCoursesHubSubRoute =
@@ -1524,7 +1714,16 @@ export default function App() {
   const selectedDrive =
     drivesCatalog.find((d) => d.id === routeDriveId) || drivesCatalog[0];
 
-  function handleConfirmDriveApply(driveId) {
+  async function handleConfirmDriveApply(driveId) {
+    if (getAuthToken()) {
+      try {
+        await api.applyToDrive(driveId);
+        await Promise.all([refreshDrives(), refreshNotifications()]);
+      } catch (err) {
+        notify(err.message || 'Unable to apply for this drive.');
+        return;
+      }
+    }
     setDrivesCatalog((prev) =>
       prev.map((d) => (d.id === driveId ? { ...d, registered: true } : d))
     );
@@ -1666,12 +1865,60 @@ export default function App() {
     ? 'Eligibility Matcher'
     : currentPath === '/gamification'
     ? 'Gamification'
+    : currentPath === '/roadmap/analytics'
+    ? 'Preparation Progress'
     : currentPath.startsWith('/roadmap')
     ? 'Roadmap'
+    : currentPath === '/company-prep/tests'
+    ? 'Test Performance'
+    : currentPath === '/profile'
+    ? 'Recommended Next Skills'
+    : currentPath === '/certificates'
+    ? 'Topic Completion'
     : currentPath.startsWith('/company-prep')
     ? 'Company Prep'
     : currentPath.startsWith('/practice-tracker')
     ? 'Practice & Track'
+    : currentPath === '/placement-tools/projects'
+    ? 'Project Showcase'
+    : currentPath === '/placement-tools/certificate-vault'
+    ? 'Certificate Vault'
+    : currentPath === '/placement-tools/resume-ats'
+    ? 'Resume & ATS Checker'
+    : currentPath === '/placement-tools/gd-practice'
+    ? 'GD & Communication Practice'
+    : currentPath === '/placement-tools/offer-comparison'
+    ? 'Offer Comparison'
+    : currentPath === '/placement-tools/rejection-insights'
+    ? 'Rejection Insights'
+    : currentPath === '/interviews'
+    ? 'Interview Booking'
+    : currentPath === '/alumni'
+    ? 'Alumni Connect'
+    : currentPath === '/skill-gap'
+    ? 'Skill Gap Analyzer'
+    : currentPath === '/notifications'
+    ? 'Notifications & Digest'
+    : currentPath === '/role-hub'
+    ? 'Role Hub'
+    : currentPath === '/logbook'
+    ? 'Internship Logbook'
+    : currentPath === '/forum'
+    ? 'Doubt Forum'
+    : currentPath === '/referrals'
+    ? 'Alumni Referrals'
+    : currentPath === '/live-drives'
+    ? 'Live Drive Tracker'
+    : currentPath === '/companies'
+    ? 'Company CRM'
+    : currentPath === '/rejection-feedback'
+    ? 'Rejection Feedback'
+    : currentPath === '/chatbot'
+    ? 'AI Assistant'
+    : currentPath === '/reports'
+    ? 'Reports & Exports'
+    : currentPath === '/governance'
+    ? 'Policy Governance'
     : isTechDetectiveRoute
     ? 'TechDetective'
     : isCareerStudioRoute
@@ -1707,23 +1954,31 @@ export default function App() {
       )
     : UPCOMING_ACTIVITIES;
 
-  function handleLoginSuccess(payload) {
-    const nextRole = payload?.role || 'student';
+  async function handleLoginSuccess(payload) {
+    const authU = payload?.user || payload?.roleAccount || payload?.authUser;
+    const nextRole = authU?.role || payload?.role || 'student';
     sessionStorage.setItem('neopat_demo_auth', 'true');
     sessionStorage.setItem('neopat_demo_role', nextRole);
 
-    if (nextRole !== 'student' && payload?.roleAccount) {
-      sessionStorage.setItem('neopat_demo_email', payload.roleAccount.email);
+    if (nextRole !== 'student' && authU) {
+      sessionStorage.setItem('neopat_demo_email', authU.email);
+      setAuthUser(authU);
       setCurrentRole(nextRole);
-      setRoleUser(payload.roleAccount);
+      setRoleUser({
+        ...authU,
+        roleLabel: authU.roleLabel || authU.yearLabel || nextRole,
+        assignedStudentIds: authU.assignedStudentIds || [],
+      });
       setIsAuthenticated(true);
       setActiveTab('Skill');
       navigateTo('/dashboard');
-      notify(`Signed in as ${payload.roleAccount.name} (${payload.roleAccount.roleLabel})`);
+      notify(`Signed in as ${authU.name} (${authU.roleLabel || authU.yearLabel || nextRole})`);
+      await Promise.all([refreshNotifications(), refreshDrives()]);
       return;
     }
 
     const resolvedStudent =
+      (authU && authU.role === 'student' ? authU : null) ||
       payload?.student ||
       resolveStudentByEmail(payload?.email) || {
         ...STUDENT_PROFILE,
@@ -1731,6 +1986,7 @@ export default function App() {
         yearLabel: '3rd Year',
       };
     sessionStorage.setItem('neopat_demo_email', resolvedStudent.email);
+    setAuthUser(resolvedStudent);
     setCurrentRole('student');
     setRoleUser(null);
     setStudentProfile(resolvedStudent);
@@ -1738,6 +1994,9 @@ export default function App() {
     setCodexProgress(loadCodexProgress(resolvedStudent.registerNumber));
     setY3CodexProgress(loadThirdYearCodexProgress(resolvedStudent.registerNumber));
     setPortfolio(loadStudentPortfolio(resolvedStudent));
+    if (payload?.student || payload?.portfolio) {
+      syncProfileData(payload);
+    }
     setProCoursesEnrollments(loadProCoursesEnrollment(resolvedStudent.registerNumber));
     setInternshipApplications(loadInternshipApplications(resolvedStudent.registerNumber));
     setCareerState(loadCareerStudioState(resolvedStudent.registerNumber));
@@ -1746,9 +2005,11 @@ export default function App() {
     setActiveTab('Skill');
     navigateTo('/dashboard');
     notify(`Signed in as ${resolvedStudent.name} (${resolvedStudent.yearLabel || 'Student'})`);
+    await Promise.all([refreshNotifications(), refreshDrives()]);
   }
 
   function handleLogout() {
+    clearAuthToken();
     sessionStorage.removeItem('neopat_demo_auth');
     sessionStorage.removeItem('neopat_demo_email');
     sessionStorage.removeItem('neopat_demo_role');
@@ -2148,6 +2409,37 @@ export default function App() {
     );
   }
 
+  // Match /roadmap/milestone/:milestoneId/practice/:activityId (dedicated full-page practice preview)
+  const roadmapPracticeActivityMatch = currentPath.match(/^\/roadmap\/milestone\/([^/]+)\/practice\/([^/]+)$/);
+  if (
+    roadmapPracticeActivityMatch &&
+    centralState.gamificationConfig?.featureVisibility?.personalizedRoadmap !== false &&
+    activeCentralStudent
+  ) {
+    const [, milestoneId, activityId] = roadmapPracticeActivityMatch;
+    const roadmapState = getAdvancedRoadmapState(
+      activeCentralStudent,
+      centralState.gamificationConfig?.roadmapPassingScore ?? null
+    );
+    const milestone = roadmapState?.milestones?.find((m) => m.id === milestoneId);
+    if (milestone) {
+      return (
+        <>
+          <RoadmapPracticeActivityPage
+            roadmap={roadmapState}
+            milestone={milestone}
+            activityId={activityId}
+            onCompletePracticeItem={(mId, pItem, stats, ev) =>
+              handleCompletePracticeItem(activeCentralStudent.registerNumber, mId, pItem, stats, ev)
+            }
+            onNavigate={navigateTo}
+          />
+          {toastMessage && <div className="np-toast" style={{ zIndex: 999 }}>{toastMessage}</div>}
+        </>
+      );
+    }
+  }
+
   // Match /company-prep/:companyId/practice/:topicId (and optional /:stage)
   const practiceTopicMatch = currentPath.match(/^\/company-prep\/([^/]+)\/practice\/([^/]+)(?:\/(instructions|system-check|submit|result|review))?$/);
   if (practiceTopicMatch) {
@@ -2327,8 +2619,16 @@ export default function App() {
 
   const headerActor = currentRole !== 'student' && roleUser ? roleUser : studentProfile;
 
+  function handleToggleSidebarCollapse() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('neopat_sidebar_collapsed', String(next));
+      return next;
+    });
+  }
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <Sidebar
         activeNav={activeNav}
         onSelectNav={handleSelectNav}
@@ -2337,6 +2637,8 @@ export default function App() {
         academicYear={studentProfile.academicYear || 3}
         userRole={currentRole}
         featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleSidebarCollapse}
       />
 
       <div className="app-main">
@@ -2361,7 +2663,22 @@ export default function App() {
         />
 
         <main className="dashboard-content">
-          {currentPath === '/readiness' && centralState.gamificationConfig?.featureVisibility?.readinessScore !== false ? (
+          {(() => {
+            const isFeaturePreviewActive =
+              currentPath !== '/dashboard' && currentPath !== '/dashboard/courses';
+            const mainView = (
+              <>
+                {!isRouteAllowed(currentPath, currentRole) ? (
+            <section className="np-card" role="alert" style={{ padding: 24 }}>
+              <h2 style={{ fontSize: 18, marginBottom: 6 }}>Access restricted</h2>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+                This portal is not available for your current role.
+              </p>
+              <button type="button" className="np-btn-primary" onClick={() => navigateTo('/dashboard')}>
+                Return to Dashboard
+              </button>
+            </section>
+          ) : currentPath === '/readiness' && centralState.gamificationConfig?.featureVisibility?.readinessScore !== false ? (
             <PlacementReadinessPage
               role={currentRole}
               currentStudent={activeCentralStudent}
@@ -2559,6 +2876,78 @@ export default function App() {
                 Return to Dashboard
               </button>
             </div>
+          ) : currentPath === '/placement-tools/projects' ? (
+            <ProjectShowcase studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/placement-tools/certificate-vault' ? (
+            <CertificateVault studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/placement-tools/resume-ats' ? (
+            <ResumeATS studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/placement-tools/gd-practice' ? (
+            <GDPractice studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/placement-tools/offer-comparison' ? (
+            <OfferComparison studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/placement-tools/rejection-insights' ? (
+            <RejectionInsights studentProfile={studentProfile} onNotify={notify} />
+          ) : currentPath === '/interviews' ? (
+            <InterviewBookingPage
+              userRole={currentRole === 'student' ? 'student' : currentRole === 'admin' ? 'admin' : 'faculty'}
+              globalSearch={searchQuery}
+              onNotify={notify}
+              onRefreshNotifications={refreshNotifications}
+            />
+          ) : currentPath === '/alumni' ? (
+            <AlumniConnectPage
+              user={authUser || { ...studentProfile, role: currentRole }}
+              globalSearch={searchQuery}
+              onNotify={notify}
+              onRefreshNotifications={refreshNotifications}
+            />
+          ) : currentPath === '/skill-gap' ? (
+            <SkillGapAnalyzerPage
+              userRole={currentRole}
+              portfolio={portfolio}
+              onSyncProfileData={syncProfileData}
+              onNotify={notify}
+              onRefreshNotifications={refreshNotifications}
+            />
+          ) : currentPath === '/notifications' ? (
+            <NotificationsDigestPage
+              onNavigate={navigateTo}
+              onNotify={notify}
+              onSyncNotifications={(list) => setNotifications(list)}
+            />
+          ) : currentPath === '/role-hub' && currentRole !== 'student' ? (
+            <RolePortalPage
+              user={authUser || { ...roleUser, role: currentRole === 'admin' ? 'admin' : 'faculty' }}
+              onNavigate={navigateTo}
+              onNotify={notify}
+              onRefreshDrives={refreshDrives}
+            />
+          ) : currentPath === '/logbook' ? (
+            <InternshipLogbookPage user={studentProfile} userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/forum' ? (
+            <DoubtForumPage user={studentProfile} userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/referrals' ? (
+            <AlumniReferralsPage user={studentProfile} userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/live-drives' ? (
+            <LiveDriveTrackerPage user={studentProfile} userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/companies' ? (
+            <CompanyCrmPage userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/rejection-feedback' ? (
+            <RejectionFeedbackPage user={studentProfile} userRole={currentRole} onNotify={notify} />
+          ) : currentPath === '/chatbot' ? (
+            <PlacementChatbotPage />
+          ) : currentPath === '/reports' && currentRole !== 'student' ? (
+            <ReportsExportsPage user={roleUser || studentProfile} onNotify={notify} />
+          ) : currentPath === '/governance' && currentRole !== 'student' ? (
+            <AdminGovernancePage onNotify={notify} />
+          ) : currentRole === 'alumni' ? (
+            <AlumniConnectPage
+              user={authUser || { ...roleUser, role: 'alumni' }}
+              globalSearch={searchQuery}
+              onNotify={notify}
+              onRefreshNotifications={refreshNotifications}
+            />
           ) : currentRole !== 'student' ? (
             <RolePortalOverview
               roleUser={roleUser}
@@ -2831,6 +3220,7 @@ export default function App() {
               internshipApplications={internshipApplications}
               onUpdateStudent={setStudentProfile}
               onUpdatePortfolio={handleUpdatePortfolio}
+              onSyncProfileData={syncProfileData}
               onApplyInternship={handleApplyInternship}
               onUpdateApplicationStatus={handleUpdateInternshipStatus}
               onNavigate={navigateTo}
@@ -3070,6 +3460,23 @@ export default function App() {
               )}
             </>
           )}
+              </>
+            );
+            return isFeaturePreviewActive ? (
+              <FeaturePreviewShell
+                activeNav={activeNav}
+                onSelectNav={handleSelectNav}
+                onClose={handleClosePreview}
+                academicYear={studentProfile.academicYear}
+                userRole={currentRole}
+                featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
+              >
+                {mainView}
+              </FeaturePreviewShell>
+            ) : (
+              mainView
+            );
+          })()}
         </main>
       </div>
 

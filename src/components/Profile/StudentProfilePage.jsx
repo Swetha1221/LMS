@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   User,
@@ -47,6 +47,7 @@ import {
   APPLICATION_STATUSES,
   evaluateInternshipEligibility,
 } from '../../data/internshipsData';
+import { api, getAuthToken } from '../../services/api';
 import './StudentProfilePage.css';
 
 const CATEGORY_TABS = [
@@ -73,6 +74,21 @@ const SECTION_IDS = [
   'events',
   'applications',
   'courses',
+];
+
+const YEAR_OF_STUDY_OPTIONS = [
+  { value: '1', label: 'First Year' },
+  { value: '2', label: 'Second Year' },
+  { value: '3', label: 'Third Year' },
+  { value: '4', label: 'Fourth Year' },
+];
+
+const ACADEMIC_SESSION_OPTIONS = [
+  '2026-2027',
+  '2027-2028',
+  '2028-2029',
+  '2029-2030',
+  '2030-2031',
 ];
 
 function AccordionSection({
@@ -135,6 +151,7 @@ export default function StudentProfilePage({
   internshipApplications = [],
   onUpdateStudent,
   onUpdatePortfolio,
+  onSyncProfileData,
   onApplyInternship,
   onUpdateApplicationStatus,
   onNavigate,
@@ -145,9 +162,19 @@ export default function StudentProfilePage({
   const [openSections, setOpenSections] = useState(() =>
     SECTION_IDS.reduce((acc, id) => ({ ...acc, [id]: true }), {})
   );
-  const [avatarUrl, setAvatarUrl] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState(student?.avatarUrl || null);
   const [showResumePreview, setShowResumePreview] = useState(false);
   const [previewCert, setPreviewCert] = useState(null);
+  const [savingApi, setSavingApi] = useState(false);
+  const [yearOfStudy, setYearOfStudy] = useState(
+    student?.academicYear ? String(student.academicYear) : ''
+  );
+  const [academicSession, setAcademicSession] = useState(
+    student?.academicSession || ''
+  );
+  const [savingAcademicDetails, setSavingAcademicDetails] = useState(false);
+  const [academicDetailsError, setAcademicDetailsError] = useState('');
+  const [academicDetailsSuccess, setAcademicDetailsSuccess] = useState('');
 
   // Internship Opportunities filters & Application Preview modal
   const [oppSearch, setOppSearch] = useState('');
@@ -178,6 +205,9 @@ export default function StudentProfilePage({
     }
   );
   const [newSkill, setNewSkill] = useState('');
+  const [newSkillCategory, setNewSkillCategory] = useState('technical');
+  const [newSkillLevel, setNewSkillLevel] = useState('Intermediate');
+  const [certUploadFile, setCertUploadFile] = useState(null);
 
   // Add/Edit item modal for projects, internships, certifications, achievements, events
   const [itemModal, setItemModal] = useState(null);
@@ -188,7 +218,57 @@ export default function StudentProfilePage({
   const certFileInputRef = useRef(null);
   const internCertInputRef = useRef(null);
 
-  const completionPct = computePortfolioCompletion(student, portfolio);
+  const completionPct =
+    typeof portfolio?.completionPercentage === 'number'
+      ? portfolio.completionPercentage
+      : computePortfolioCompletion(student, portfolio);
+
+  useEffect(() => {
+    setYearOfStudy(student?.academicYear ? String(student.academicYear) : '');
+    setAcademicSession(student?.academicSession || '');
+  }, [student?.academicYear, student?.academicSession]);
+
+  function syncFromApiResult(res) {
+    if (!res) return;
+    if (onSyncProfileData) {
+      onSyncProfileData(res);
+    } else {
+      if (res.student) onUpdateStudent?.(res.student);
+      if (res.portfolio) onUpdatePortfolio?.(res.portfolio);
+    }
+  }
+
+  async function handleSaveAcademicDetails(e) {
+    e.preventDefault();
+    setAcademicDetailsError('');
+    setAcademicDetailsSuccess('');
+
+    if (!YEAR_OF_STUDY_OPTIONS.some((option) => option.value === yearOfStudy)) {
+      setAcademicDetailsError('Please select a valid year of study.');
+      return;
+    }
+    if (!ACADEMIC_SESSION_OPTIONS.includes(academicSession)) {
+      setAcademicDetailsError('Please select a valid academic session.');
+      return;
+    }
+
+    setSavingAcademicDetails(true);
+    try {
+      const res = await api.updateAcademicDetails({
+        yearOfStudy: Number(yearOfStudy),
+        academicSession,
+      });
+      syncFromApiResult(res);
+      setAcademicDetailsSuccess('Academic details saved successfully.');
+      onNotify?.('Academic details saved successfully.');
+    } catch (err) {
+      const message = err.message || 'Failed to save academic details.';
+      setAcademicDetailsError(message);
+      onNotify?.(message);
+    } finally {
+      setSavingAcademicDetails(false);
+    }
+  }
 
   const enrolledProCourses = useMemo(() => {
     return PROFESSIONAL_COURSES.filter((c) => proCoursesEnrollments[c.id]?.enrolled).map(
@@ -305,60 +385,133 @@ export default function StudentProfilePage({
     onUpdateApplicationStatus?.(app.internshipId, APPLICATION_STATUSES[nextIdx]);
   }
 
-  function handleAvatarUpload(e) {
+  async function handleAvatarUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setAvatarUrl(URL.createObjectURL(file));
-    onNotify?.('Profile photo updated.');
+    setSavingApi(true);
+    try {
+      const res = await api.uploadAvatar(file);
+      syncFromApiResult(res);
+      setAvatarUrl(res.student?.avatarUrl || URL.createObjectURL(file));
+      onNotify?.('Profile photo updated.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to upload photo.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleSaveOverview(e) {
+  async function handleSaveOverview(e) {
     e.preventDefault();
     if (!overviewDraft.name?.trim() || !overviewDraft.email?.trim()) {
       onNotify?.('Name and Email are required.');
       return;
     }
-    onUpdateStudent((prev) => ({ ...prev, ...overviewDraft }));
-    setShowOverviewModal(false);
-    onNotify?.('Personal & education details updated.');
+    setSavingApi(true);
+    try {
+      await api.updatePersonalProfile({
+        name: overviewDraft.name,
+        email: overviewDraft.email,
+        phone: overviewDraft.phone,
+        department: overviewDraft.department,
+        degree: overviewDraft.degree,
+        semester: overviewDraft.semester,
+        linkedin: overviewDraft.linkedin,
+        github: overviewDraft.github,
+      });
+      const parsedSemMarks =
+        typeof overviewDraft.semesterMarksText === 'string'
+          ? overviewDraft.semesterMarksText
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => {
+                const [sem, gpaStr] = line.split(':').map((s) => s.trim());
+                return { semester: sem || 'Sem', gpa: Number(gpaStr) || 0 };
+              })
+          : overviewDraft.semesterMarks || student.semesterMarks || [];
+
+      const res = await api.updateAcademics({
+        cgpa: Number(overviewDraft.cgpa) || 0,
+        tenthPercent: overviewDraft.tenthPercent,
+        twelfthPercent: overviewDraft.twelfthPercent,
+        standingArrears: Number(overviewDraft.standingArrears) || 0,
+        semesterMarks: parsedSemMarks,
+      });
+      syncFromApiResult(res);
+      setShowOverviewModal(false);
+      onNotify?.('Personal & education details saved.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to save profile.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleSaveAbout() {
-    onUpdatePortfolio((prev) => ({ ...prev, aboutMe: aboutDraft.trim() }));
-    setEditingAbout(false);
-    onNotify?.('About Me summary updated.');
+  async function handleSaveAbout() {
+    setSavingApi(true);
+    try {
+      const res = await api.updatePersonalProfile({ aboutMe: aboutDraft.trim() });
+      syncFromApiResult(res);
+      setEditingAbout(false);
+      onNotify?.('About Me summary saved.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to save About Me.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleSaveInterests() {
-    onUpdatePortfolio((prev) => ({
-      ...prev,
-      careerInterests: { ...interestsDraft },
-    }));
-    setEditingInterests(false);
-    onNotify?.('Career interests updated.');
+  async function handleSaveInterests() {
+    setSavingApi(true);
+    try {
+      const res = await api.updatePersonalProfile({
+        targetRoles: interestsDraft.targetRoles,
+        preferredDomains: interestsDraft.preferredDomains,
+        preferredLocations: interestsDraft.preferredLocations,
+      });
+      syncFromApiResult(res);
+      setEditingInterests(false);
+      onNotify?.('Career interests saved.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to save career interests.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleAddSkill(e) {
+  async function handleAddSkill(e) {
     e.preventDefault();
     const trimmed = newSkill.trim();
     if (!trimmed) return;
-    if ((portfolio.skills || []).some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
-      onNotify?.('Skill already exists in your portfolio.');
-      return;
+    setSavingApi(true);
+    try {
+      const res = await api.saveSkill({
+        name: trimmed,
+        category: newSkillCategory,
+        proficiencyLevel: newSkillLevel,
+      });
+      syncFromApiResult(res);
+      setNewSkill('');
+      onNotify?.(`Saved skill "${trimmed}" (${newSkillLevel}).`);
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to add skill.');
+    } finally {
+      setSavingApi(false);
     }
-    onUpdatePortfolio((prev) => ({
-      ...prev,
-      skills: [...(prev.skills || []), trimmed],
-    }));
-    setNewSkill('');
-    onNotify?.(`Added skill "${trimmed}".`);
   }
 
-  function handleRemoveSkill(skill) {
-    onUpdatePortfolio((prev) => ({
-      ...prev,
-      skills: (prev.skills || []).filter((s) => s !== skill),
-    }));
+  async function handleRemoveSkill(skill) {
+    setSavingApi(true);
+    try {
+      const res = await api.deleteSkill(skill.id || skill);
+      syncFromApiResult(res);
+      onNotify?.('Skill removed.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to remove skill.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
   function openAddItem(section) {
@@ -377,11 +530,13 @@ export default function StudentProfilePage({
       achievements: { title: '', description: '', date: '' },
       events: { title: '', type: 'Hackathon', organizer: '', role: '', date: '', description: '' },
     };
+    setCertUploadFile(null);
     setItemDraft(emptyBySection[section]);
     setItemModal({ section, item: null });
   }
 
   function openEditItem(section, item) {
+    setCertUploadFile(null);
     setItemDraft({
       ...item,
       responsibilities: item.responsibilities || item.description || '',
@@ -393,6 +548,7 @@ export default function StudentProfilePage({
   function handleCertFileUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setCertUploadFile(file);
     const url = URL.createObjectURL(file);
     setItemDraft((prev) => ({
       ...prev,
@@ -412,67 +568,92 @@ export default function StudentProfilePage({
     }));
   }
 
-  function handleSaveItem(e) {
+  async function handleSaveItem(e) {
     e.preventDefault();
     if (!itemModal) return;
     const { section, item } = itemModal;
-
-    onUpdatePortfolio((prev) => {
-      const list = prev[section] || [];
-      if (item) {
-        return {
-          ...prev,
-          [section]: list.map((entry) =>
-            entry.id === item.id ? { ...itemDraft, id: item.id } : entry
-          ),
-        };
+    setSavingApi(true);
+    try {
+      let res;
+      if (section === 'projects') {
+        res = item
+          ? await api.updateProject(item.id, itemDraft)
+          : await api.addProject(itemDraft);
+      } else if (section === 'internships') {
+        res = item
+          ? await api.updateInternship(item.id, itemDraft)
+          : await api.addInternship(itemDraft);
+      } else if (section === 'certifications') {
+        const fd = new FormData();
+        fd.append('title', itemDraft.title || '');
+        fd.append('issuer', itemDraft.issuer || '');
+        fd.append('date', itemDraft.date || '');
+        if (itemDraft.fileName) fd.append('fileName', itemDraft.fileName);
+        if (certUploadFile) fd.append('file', certUploadFile);
+        res = item
+          ? await api.updateCertification(item.id, fd)
+          : await api.addCertification(fd);
+      } else if (section === 'achievements') {
+        res = await api.addAchievement(itemDraft);
+      } else if (section === 'events') {
+        res = await api.addEvent(itemDraft);
       }
-      return {
-        ...prev,
-        [section]: [
-          ...list,
-          { ...itemDraft, id: `${section}-${Date.now()}` },
-        ],
-      };
-    });
-
-    setItemModal(null);
-    onNotify?.('Portfolio updated.');
+      syncFromApiResult(res);
+      setItemModal(null);
+      setCertUploadFile(null);
+      onNotify?.('Portfolio saved to database.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to save portfolio entry.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleDeleteItem(section, id) {
-    onUpdatePortfolio((prev) => ({
-      ...prev,
-      [section]: (prev[section] || []).filter((entry) => entry.id !== id),
-    }));
-    onNotify?.('Entry removed.');
+  async function handleDeleteItem(section, id) {
+    setSavingApi(true);
+    try {
+      let res;
+      if (section === 'projects') res = await api.deleteProject(id);
+      else if (section === 'internships') res = await api.deleteInternship(id);
+      else if (section === 'certifications') res = await api.deleteCertification(id);
+      else if (section === 'achievements') res = await api.deleteAchievement(id);
+      else if (section === 'events') res = await api.deleteEvent(id);
+      syncFromApiResult(res);
+      onNotify?.('Entry removed.');
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to remove entry.');
+    } finally {
+      setSavingApi(false);
+    }
   }
 
-  function handleResumeUpload(e) {
+  async function handleResumeUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const sizeKb = Math.max(1, Math.round(file.size / 1024));
-    const url = URL.createObjectURL(file);
-    onUpdatePortfolio((prev) => ({
-      ...prev,
-      resumeFile: {
-        name: file.name,
-        size: `${sizeKb} KB`,
-        uploadedAt: 'Just now',
-        url,
-      },
-    }));
-    onNotify?.(`Resume "${file.name}" uploaded.`);
+    setSavingApi(true);
+    try {
+      const res = await api.uploadResume(file);
+      syncFromApiResult(res);
+      onNotify?.(`Resume "${file.name}" uploaded securely.`);
+    } catch (err) {
+      onNotify?.(err.message || 'Failed to upload resume.');
+    } finally {
+      setSavingApi(false);
+      e.target.value = '';
+    }
   }
 
-  function handleDownloadResume() {
-    const rf = portfolio.resumeFile;
-    if (rf?.url) {
+  function handleDownloadResume(specificResume = null) {
+    const rf = specificResume || portfolio.resumeFile;
+    if (rf?.id || rf?.downloadUrl || rf?.url) {
+      const token = getAuthToken();
+      const base = rf.downloadUrl || rf.url;
+      const downloadHref = base.includes('?') ? `${base}&token=${encodeURIComponent(token)}` : `${base}?token=${encodeURIComponent(token)}`;
       const a = document.createElement('a');
-      a.href = rf.url;
+      a.href = downloadHref;
       a.download = rf.name;
       a.click();
-      onNotify?.('Resume downloaded.');
+      onNotify?.('Downloading uploaded resume...');
       return;
     }
 
@@ -536,15 +717,6 @@ export default function StudentProfilePage({
     onNotify?.('Formatted portfolio resume downloaded.');
   }
 
-  const parsedCgpa =
-    student?.cgpa !== undefined &&
-    student?.cgpa !== null &&
-    String(student.cgpa).trim() !== ''
-      ? Number(student.cgpa)
-      : NaN;
-  const hasCgpa = Number.isFinite(parsedCgpa);
-  const formattedCgpa = hasCgpa ? parsedCgpa.toFixed(2) : null;
-
   return (
     <div className="pf-page">
       {/* Top Bar */}
@@ -566,7 +738,7 @@ export default function StudentProfilePage({
           <button
             type="button"
             className="pf-btn-primary"
-            onClick={handleDownloadResume}
+            onClick={() => handleDownloadResume()}
           >
             <Download size={15} />
             <span>Download Resume</span>
@@ -637,47 +809,28 @@ export default function StudentProfilePage({
             </div>
           </div>
 
-          <div className="pf-overview-right">
-            <div className="pf-cgpa-card" aria-label="Academic CGPA">
-              <div className="pf-cgpa-icon" aria-hidden="true">
-                <GraduationCap size={22} />
-              </div>
-              <div className="pf-cgpa-content">
-                <span className="pf-cgpa-label">CGPA</span>
-                {hasCgpa ? (
-                  <div className="pf-cgpa-value">
-                    <span className="pf-cgpa-score">{formattedCgpa}</span>
-                    <span className="pf-cgpa-scale">/ 10.00</span>
-                  </div>
-                ) : (
-                  <span className="pf-cgpa-empty">Not Updated</span>
-                )}
-              </div>
+          <div className="pf-completion-box">
+            <div className="pf-completion-head">
+              <span>Portfolio Completion</span>
+              <strong>{completionPct}%</strong>
             </div>
-
-            <div className="pf-completion-box">
-              <div className="pf-completion-head">
-                <span>Portfolio Completion</span>
-                <strong>{completionPct}%</strong>
-              </div>
-              <div className="pf-completion-bar">
-                <div
-                  className="pf-completion-fill"
-                  style={{ width: `${completionPct}%` }}
-                />
-              </div>
-              <button
-                type="button"
-                className="pf-edit-profile-btn"
-                onClick={() => {
-                  setOverviewDraft(student);
-                  setShowOverviewModal(true);
-                }}
-              >
-                <Edit3 size={14} />
-                <span>Edit Personal &amp; Education</span>
-              </button>
+            <div className="pf-completion-bar">
+              <div
+                className="pf-completion-fill"
+                style={{ width: `${completionPct}%` }}
+              />
             </div>
+            <button
+              type="button"
+              className="pf-edit-profile-btn"
+              onClick={() => {
+                setOverviewDraft(student);
+                setShowOverviewModal(true);
+              }}
+            >
+              <Edit3 size={14} />
+              <span>Edit Personal &amp; Education</span>
+            </button>
           </div>
         </div>
       </section>
@@ -934,6 +1087,10 @@ export default function StudentProfilePage({
                 </strong>
               </div>
               <div className="pf-edu-item">
+                <span>Academic Session</span>
+                <strong>{student.academicSession || 'Not selected'}</strong>
+              </div>
+              <div className="pf-edu-item">
                 <span>Current CGPA</span>
                 <strong>{student.cgpa} / 10.0</strong>
               </div>
@@ -950,43 +1107,191 @@ export default function StudentProfilePage({
                 </strong>
               </div>
             </div>
+            {student.role === 'student' && (
+              <form
+                className="pf-academic-details-form"
+                onSubmit={handleSaveAcademicDetails}
+                aria-busy={savingAcademicDetails}
+              >
+                <div className="pf-academic-details-heading">
+                  <strong>Academic Year Selection</strong>
+                  <span>Choose your current year of study and academic session.</span>
+                </div>
+                <div className="pf-academic-details-fields">
+                  <label className="pf-academic-field">
+                    <span>Year of Study</span>
+                    <select
+                      value={yearOfStudy}
+                      onChange={(e) => {
+                        setYearOfStudy(e.target.value);
+                        setAcademicDetailsError('');
+                        setAcademicDetailsSuccess('');
+                      }}
+                      required
+                    >
+                      <option value="" disabled>Select year of study</option>
+                      {YEAR_OF_STUDY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="pf-academic-field">
+                    <span>Academic Session</span>
+                    <select
+                      value={academicSession}
+                      onChange={(e) => {
+                        setAcademicSession(e.target.value);
+                        setAcademicDetailsError('');
+                        setAcademicDetailsSuccess('');
+                      }}
+                      required
+                    >
+                      <option value="" disabled>Select academic session</option>
+                      {ACADEMIC_SESSION_OPTIONS.map((session) => (
+                        <option key={session} value={session}>
+                          {session}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    className="pf-btn-primary pf-academic-save-btn"
+                    disabled={savingAcademicDetails}
+                  >
+                    {savingAcademicDetails ? 'Saving...' : 'Save Academic Details'}
+                  </button>
+                </div>
+                {academicDetailsError && (
+                  <p className="pf-academic-message error" role="alert">
+                    {academicDetailsError}
+                  </p>
+                )}
+                {academicDetailsSuccess && (
+                  <p className="pf-academic-message success" role="status">
+                    {academicDetailsSuccess}
+                  </p>
+                )}
+              </form>
+            )}
+            {Array.isArray(student.semesterMarks) && student.semesterMarks.length > 0 && (
+              <div className="pf-subblock">
+                <div className="pf-subblock-head">
+                  <strong>Semester-wise GPA Records</strong>
+                </div>
+                <div className="pf-sem-marks-row">
+                  {student.semesterMarks.map((sm, idx) => (
+                    <div key={`${sm.semester}-${idx}`} className="pf-sem-pill">
+                      <span>{sm.semester}</span>
+                      <strong>{Number(sm.gpa || 0).toFixed(2)} GPA</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {Array.isArray(student.academicAchievements) && student.academicAchievements.length > 0 && (
+              <div className="pf-subblock">
+                <div className="pf-subblock-head">
+                  <strong>Academic Honors</strong>
+                </div>
+                <p className="pf-body-text">{student.academicAchievements.join(' • ')}</p>
+              </div>
+            )}
           </AccordionSection>
         )}
 
-        {/* 03. Technical Skills */}
+        {/* 03. Technical, Programming & Soft Skills */}
         {shouldShow('skills') && (
           <AccordionSection
             id="skills"
             number="03"
-            title="Technical Skills"
+            title="Skills & Proficiency"
             icon={Code2}
-            count={portfolio.skills?.length || 0}
+            count={portfolio.detailedSkills?.length || portfolio.skills?.length || 0}
             isOpen={openSections.skills}
             onToggle={toggleSection}
           >
-            <div className="pf-skills-list">
-              {(portfolio.skills || []).map((skill) => (
-                <span key={skill} className="pf-skill-chip">
-                  <span>{skill}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSkill(skill)}
-                    aria-label={`Remove ${skill}`}
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <form className="pf-skill-form" onSubmit={handleAddSkill}>
+            {['programming', 'technical', 'soft'].map((cat) => {
+              const catLabel =
+                cat === 'programming'
+                  ? 'Programming Languages'
+                  : cat === 'soft'
+                  ? 'Soft Skills'
+                  : 'Technical Skills';
+              const items = (portfolio.detailedSkills || []).filter(
+                (s) => (s.category || 'technical') === cat
+              );
+              if (items.length === 0) return null;
+              return (
+                <div key={cat} className="pf-skill-group">
+                  <span className="pf-skill-group-label">{catLabel}</span>
+                  <div className="pf-skills-list">
+                    {items.map((sk) => (
+                      <span key={sk.id || sk.name} className="pf-skill-chip">
+                        <span>{sk.name}</span>
+                        <em className="pf-skill-lvl">{sk.proficiencyLevel}</em>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSkill(sk)}
+                          aria-label={`Remove ${sk.name}`}
+                          disabled={savingApi}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {!(portfolio.detailedSkills?.length) && (
+              <div className="pf-skills-list">
+                {(portfolio.skills || []).map((skill) => (
+                  <span key={skill} className="pf-skill-chip">
+                    <span>{skill}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSkill(skill)}
+                      aria-label={`Remove ${skill}`}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <form className="pf-skill-form pf-skill-form-rich" onSubmit={handleAddSkill}>
               <input
                 type="text"
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
-                placeholder="Add a technical skill (e.g. Docker, TypeScript)"
+                placeholder="Add skill (e.g. Python, React.js, Communication)"
                 aria-label="Add technical skill"
               />
-              <button type="submit" className="pf-btn-primary">
+              <select
+                value={newSkillCategory}
+                onChange={(e) => setNewSkillCategory(e.target.value)}
+                className="pf-opp-select"
+                aria-label="Skill category"
+              >
+                <option value="technical">Technical</option>
+                <option value="programming">Programming</option>
+                <option value="soft">Soft Skill</option>
+              </select>
+              <select
+                value={newSkillLevel}
+                onChange={(e) => setNewSkillLevel(e.target.value)}
+                className="pf-opp-select"
+                aria-label="Proficiency level"
+              >
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+                <option value="Expert">Expert</option>
+              </select>
+              <button type="submit" className="pf-btn-primary" disabled={savingApi}>
                 <Plus size={14} /> Add Skill
               </button>
             </form>
@@ -1604,7 +1909,7 @@ export default function StudentProfilePage({
                 <button
                   type="button"
                   className="pf-btn-primary"
-                  onClick={handleDownloadResume}
+                  onClick={() => handleDownloadResume()}
                 >
                   <Download size={14} /> Download
                 </button>
@@ -1736,59 +2041,66 @@ export default function StudentProfilePage({
           </AccordionSection>
         )}
 
-        {/* 11. Internship Application History */}
+        {/* 11. Placement & Internship Application History */}
         {shouldShow('applications') && (
           <AccordionSection
             id="applications"
             number="11"
-            title="Internship Application History"
+            title="Placement & Internship Application History"
             icon={FileCheck2}
-            count={internshipApplications.length}
+            count={(portfolio.placementApplications?.length || 0) + internshipApplications.length}
             isOpen={openSections.applications}
             onToggle={toggleSection}
             action={
               <button
                 type="button"
                 className="pf-icon-action"
-                onClick={openOpportunitiesSection}
+                onClick={() => onNavigate?.('/drives')}
               >
-                Browse Opportunities
+                Browse Placement Drives
               </button>
             }
           >
-            {internshipApplications.length ? (
+            {(portfolio.placementApplications?.length || 0) > 0 || internshipApplications.length > 0 ? (
               <div className="pf-history-table-wrap">
                 <table className="pf-history-table">
                   <thead>
                     <tr>
                       <th>Company</th>
-                      <th>Internship Role</th>
+                      <th>Role &amp; Type</th>
                       <th>Applied Date</th>
-                      <th>Last Updated</th>
                       <th>Status</th>
-                      <th>Demo Update</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {internshipApplications.map((app) => (
-                      <tr key={app.internshipId}>
+                    {(portfolio.placementApplications || []).map((app) => (
+                      <tr key={`db-${app.id}`}>
                         <td>
-                          <strong>{app.company}</strong> (Sample)
+                          <strong>{app.company_name}</strong>
                         </td>
-                        <td>{app.role}</td>
-                        <td>{app.appliedAt}</td>
-                        <td>{app.updatedAt}</td>
+                        <td>
+                          {app.role_title}{' '}
+                          <span className="pf-app-type-tag">
+                            {app.application_type === 'drive' ? 'Drive' : 'Internship'}
+                          </span>
+                        </td>
+                        <td>{String(app.applied_at || '').slice(0, 10)}</td>
                         <td>
                           <span className="pf-app-status-pill">{app.status}</span>
                         </td>
+                      </tr>
+                    ))}
+                    {internshipApplications.map((app) => (
+                      <tr key={app.internshipId}>
                         <td>
-                          <button
-                            type="button"
-                            className="pf-advance-status-btn"
-                            onClick={() => handleAdvanceDemoStatus(app)}
-                          >
-                            <RefreshCw size={12} /> Next Stage
-                          </button>
+                          <strong>{app.company}</strong>
+                        </td>
+                        <td>
+                          {app.role} <span className="pf-app-type-tag">Internship</span>
+                        </td>
+                        <td>{app.appliedAt}</td>
+                        <td>
+                          <span className="pf-app-status-pill">{app.status}</span>
                         </td>
                       </tr>
                     ))}
@@ -1798,7 +2110,7 @@ export default function StudentProfilePage({
             ) : (
               <div className="pf-empty-cta">
                 <p className="pf-empty-text">
-                  No internship applications submitted yet.
+                  No placement or internship applications submitted yet.
                 </p>
                 <button
                   type="button"
@@ -2162,7 +2474,45 @@ export default function StudentProfilePage({
                     }
                   />
                 </label>
+                <label>
+                  Standing Arrears (Backlogs)
+                  <input
+                    type="number"
+                    min="0"
+                    value={overviewDraft.standingArrears ?? '0'}
+                    onChange={(e) =>
+                      setOverviewDraft((p) => ({ ...p, standingArrears: e.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Department
+                  <input
+                    type="text"
+                    value={overviewDraft.department || ''}
+                    onChange={(e) =>
+                      setOverviewDraft((p) => ({ ...p, department: e.target.value }))
+                    }
+                  />
+                </label>
               </div>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px', fontSize: '12.5px', fontWeight: 600 }}>
+                Semester Marks (one per line, e.g. Sem 1: 8.6)
+                <textarea
+                  rows={3}
+                  className="pf-textarea"
+                  value={
+                    overviewDraft.semesterMarksText !== undefined
+                      ? overviewDraft.semesterMarksText
+                      : (overviewDraft.semesterMarks || [])
+                          .map((m) => `${m.semester}: ${m.gpa}`)
+                          .join('\n')
+                  }
+                  onChange={(e) =>
+                    setOverviewDraft((p) => ({ ...p, semesterMarksText: e.target.value }))
+                  }
+                />
+              </label>
               <div className="pf-modal-footer">
                 <button
                   type="button"
@@ -2653,7 +3003,7 @@ export default function StudentProfilePage({
               <button
                 type="button"
                 className="pf-btn-primary"
-                onClick={handleDownloadResume}
+                onClick={() => handleDownloadResume()}
               >
                 <Download size={14} /> Download Resume
               </button>
