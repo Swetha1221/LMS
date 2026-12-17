@@ -161,7 +161,6 @@ import RejectionFeedbackPage from './features/placemate-suite/RejectionFeedbackP
 import PlacementChatbotPage from './features/placemate-suite/PlacementChatbotPage';
 import ReportsExportsPage from './features/placemate-suite/ReportsExportsPage';
 import AdminGovernancePage from './features/placemate-suite/AdminGovernancePage';
-import FeaturePreviewShell from './components/Shared/FeaturePreviewShell';
 import './App.css';
 
 function normalizePath(pathname) {
@@ -255,14 +254,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [authUser, setAuthUser] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    () => localStorage.getItem('neopat_sidebar_collapsed') === 'true'
-  );
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [notifications, setNotifications] = useState(NOTIFICATIONS);
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef(null);
-  const previewReturnPathRef = useRef('/dashboard');
 
   function syncProfileData(data) {
     if (!data) return;
@@ -1434,24 +1429,7 @@ export default function App() {
     notify('All centralized mock data reset to defaults.');
   }
 
-  function handleClosePreview() {
-    const target = previewReturnPathRef.current;
-    const safeTarget =
-      target === '/dashboard' || target === '/dashboard/courses' ? target : '/dashboard';
-    if (safeTarget === '/dashboard/courses') {
-      setActiveTab('Course');
-    } else {
-      setActiveTab('Skill');
-    }
-    navigateTo(safeTarget);
-  }
-
   function handleSelectNav(navId) {
-    if (navId === 'Dashboard') {
-      previewReturnPathRef.current = '/dashboard';
-    } else if (currentPath === '/dashboard' || currentPath === '/dashboard/courses') {
-      previewReturnPathRef.current = currentPath;
-    }
     const routeMap = {
       Dashboard: () => {
         setActiveTab('Skill');
@@ -1865,16 +1843,8 @@ export default function App() {
     ? 'Eligibility Matcher'
     : currentPath === '/gamification'
     ? 'Gamification'
-    : currentPath === '/roadmap/analytics'
-    ? 'Preparation Progress'
     : currentPath.startsWith('/roadmap')
     ? 'Roadmap'
-    : currentPath === '/company-prep/tests'
-    ? 'Test Performance'
-    : currentPath === '/profile'
-    ? 'Recommended Next Skills'
-    : currentPath === '/certificates'
-    ? 'Topic Completion'
     : currentPath.startsWith('/company-prep')
     ? 'Company Prep'
     : currentPath.startsWith('/practice-tracker')
@@ -2619,16 +2589,8 @@ export default function App() {
 
   const headerActor = currentRole !== 'student' && roleUser ? roleUser : studentProfile;
 
-  function handleToggleSidebarCollapse() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('neopat_sidebar_collapsed', String(next));
-      return next;
-    });
-  }
-
   return (
-    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className="app-shell">
       <Sidebar
         activeNav={activeNav}
         onSelectNav={handleSelectNav}
@@ -2637,8 +2599,6 @@ export default function App() {
         academicYear={studentProfile.academicYear || 3}
         userRole={currentRole}
         featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={handleToggleSidebarCollapse}
       />
 
       <div className="app-main">
@@ -2663,12 +2623,7 @@ export default function App() {
         />
 
         <main className="dashboard-content">
-          {(() => {
-            const isFeaturePreviewActive =
-              currentPath !== '/dashboard' && currentPath !== '/dashboard/courses';
-            const mainView = (
-              <>
-                {!isRouteAllowed(currentPath, currentRole) ? (
+          {!isRouteAllowed(currentPath, currentRole) ? (
             <section className="np-card" role="alert" style={{ padding: 24 }}>
               <h2 style={{ fontSize: 18, marginBottom: 6 }}>Access restricted</h2>
               <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
@@ -3460,23 +3415,6 @@ export default function App() {
               )}
             </>
           )}
-              </>
-            );
-            return isFeaturePreviewActive ? (
-              <FeaturePreviewShell
-                activeNav={activeNav}
-                onSelectNav={handleSelectNav}
-                onClose={handleClosePreview}
-                academicYear={studentProfile.academicYear}
-                userRole={currentRole}
-                featureVisibility={centralState.gamificationConfig?.featureVisibility || {}}
-              >
-                {mainView}
-              </FeaturePreviewShell>
-            ) : (
-              mainView
-            );
-          })()}
         </main>
       </div>
 

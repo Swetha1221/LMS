@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   /* Core NeoPAT Brand Colors */
   --sidebar-bg: #081236;
   --sidebar-hover: rgba(255, 255, 255, 0.08);
@@ -51,8 +51,7 @@
   --contrib-4: #15803d;
 
   /* Layout Dimensions */
-  --sidebar-width: 64px;
-  --sidebar-collapsed-width: 64px;
+  --sidebar-width: 60px;
   --header-height: 60px;
   --radius-sm: 6px;
   --radius-md: 10px;

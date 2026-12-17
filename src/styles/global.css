@@ -48,11 +48,6 @@ a {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  transition: margin-left 0.24s ease;
-}
-
-.app-shell.sidebar-collapsed .app-main {
-  margin-left: var(--sidebar-collapsed-width);
 }
 
 .dashboard-content {
@@ -266,8 +261,7 @@ a {
 }
 
 @media (max-width: 768px) {
-  .app-main,
-  .app-shell.sidebar-collapsed .app-main {
+  .app-main {
     margin-left: 0;
   }
   .dashboard-content {
